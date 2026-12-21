@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.4.0 — 2026-12-21
+
+- Los números se ven siempre, también en dibujos grandes sin ampliar.
+- Los grises de las casillas sin pintar dejan ver la figura.
+- Colores nuevos: Cielo, y en la zona de adultos se puede cambiar a Selva o Arcoíris.
+- La zona de adultos abre con un toque y la suma, sin espera.
+- Los dibujos terminados pasan al final de la galería.
+- Los dibujos creados desde una imagen se parecen más al original, sobre todo en Difícil.
+
 ## 0.3.0 — 2026-12-21
 
 - Galería con miniaturas, el dibujo en curso primero y los terminados marcados.

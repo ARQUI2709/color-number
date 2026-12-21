@@ -1,14 +1,63 @@
+/* Temas (docs/PLAN.md, seccion 2). Tambien sirven en un elemento suelto, para la muestra. */
+:root,
+[data-tema='cielo'] {
+  --fondo: #cfe9ff;
+  --texto: #12305c;
+  --contorno: #2458a6;
+  --principal: #62c3ff;
+  --avance: #1560cc;
+  --pista: #a9d0f0;
+  --acento: #ffd02e;
+  --brillo: #ffe14a;
+  --detalle: #ff8fab;
+  --gris: #6b7f95;
+  --tarjeta: #ffffff;
+  --tarjeta-2: #ffffff;
+  --tarjeta-3: #ffffff;
+  --tarjeta-4: #ffffff;
+  --suave: #bcd9f0;
+  --peligro: #a8275a;
+}
+
+[data-tema='selva'] {
+  --fondo: #cbf7d0;
+  --texto: #0f3d2c;
+  --contorno: #1c7048;
+  --principal: #6fdc78;
+  --avance: #7a3fd6;
+  --pista: #a3dcaa;
+  --acento: #ffb01f;
+  --brillo: #fff04a;
+  --detalle: #ff9ec4;
+  --gris: #688373;
+  --tarjeta: #f8fff2;
+  --tarjeta-2: #f8fff2;
+  --tarjeta-3: #f8fff2;
+  --tarjeta-4: #f8fff2;
+  --suave: #b9e5bf;
+  --peligro: #a3245f;
+}
+
+[data-tema='arcoiris'] {
+  --fondo: #ffffff;
+  --texto: #261d4f;
+  --contorno: #4a3aa8;
+  --principal: #3fd9cb;
+  --avance: #cf1f86;
+  --pista: #e0dcf5;
+  --acento: #ffcb2b;
+  --brillo: #ffe552;
+  --detalle: #ff94c8;
+  --gris: #827e99;
+  --tarjeta: #d9ebff;
+  --tarjeta-2: #ffe3ee;
+  --tarjeta-3: #fff4ab;
+  --tarjeta-4: #d8f7e1;
+  --suave: #e0dcf5;
+  --peligro: #a32246;
+}
+
 :root {
-  /* Paleta tomada del dinosaurio del icono (docs/PLAN.md, seccion 2) */
-  --fondo: #fff8e7;
-  --texto: #123c36;
-  --contorno: #1f5a4f;
-  --verde: #85c959;
-  --bosque: #40a160;
-  --naranja: #e37a33;
-  --crema: #fae99b;
-  --rosado: #f4888d;
-  --gris: #989a9c;
   --borde-arriba: env(safe-area-inset-top);
   --borde-derecha: env(safe-area-inset-right);
   --borde-abajo: env(safe-area-inset-bottom);
@@ -167,11 +216,11 @@ button:focus-visible {
 }
 
 .pista {
-  stroke: #dcd6c4;
+  stroke: var(--pista);
 }
 
 .avance {
-  stroke: var(--bosque);
+  stroke: var(--avance);
   transition: stroke-dasharray 0.15s;
 }
 
@@ -208,7 +257,7 @@ button:focus-visible {
 
 .numero.brilla {
   border-radius: 50%;
-  box-shadow: 0 0 0 0.06em var(--naranja);
+  box-shadow: 0 0 0 0.06em var(--avance);
   animation: latido 1.2s ease-in-out infinite;
 }
 

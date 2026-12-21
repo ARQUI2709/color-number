@@ -1,10 +1,4 @@
 /* Zona de adultos: a diferencia del lienzo, esta pagina se desplaza con un dedo. */
-.adultos,
-.fondo-dialogo {
-  --peligro: #a3341f;
-  --suave: #dcd6c4;
-}
-
 .adultos {
   position: absolute;
   inset: 0;
@@ -65,7 +59,7 @@
 }
 
 .seccion.destacada {
-  border-color: var(--naranja);
+  border-color: var(--acento);
 }
 
 .seccion h2,
@@ -81,7 +75,7 @@
   padding: 8px 16px;
   border: 2px solid var(--contorno);
   border-radius: 14px;
-  background: var(--verde);
+  background: var(--principal);
   color: var(--texto);
   line-height: 1.2;
 }
@@ -97,7 +91,7 @@
 }
 
 .boton.secundario[aria-pressed='true'] {
-  background: var(--verde);
+  background: var(--principal);
 }
 
 .boton.peligro {
@@ -148,7 +142,7 @@
 .consejo {
   padding: 10px 14px;
   border-radius: 12px;
-  background: var(--crema);
+  background: var(--brillo);
 }
 
 .alerta {
@@ -222,7 +216,40 @@
 
 .interruptor[aria-checked='true']::after {
   content: 'Encendidos';
-  background: var(--verde);
+  background: var(--principal);
+}
+
+/* Colores: cada boton se ve con su propio tema */
+.temas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.boton.tema {
+  min-width: 0;
+  padding: 12px 4px;
+  background: var(--fondo);
+}
+
+.boton.tema[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 5px var(--texto);
+}
+
+.muestra {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.muestra i {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--contorno);
+  border-radius: 50%;
 }
 
 /* Listas */
@@ -287,11 +314,11 @@
 }
 
 .hueco {
-  box-shadow: 0 0 0 9999px rgb(18 60 54 / 60%);
+  box-shadow: 0 0 0 9999px color-mix(in srgb, var(--texto) 60%, transparent);
 }
 
 .marco {
-  outline: 3px solid var(--naranja);
+  outline: 3px solid var(--acento);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -319,7 +346,7 @@
   inset: 12px;
   border: 3px solid var(--texto);
   border-radius: 50%;
-  background: var(--naranja);
+  background: var(--acento);
 }
 
 .agarre.no {
@@ -363,7 +390,7 @@
   width: 28px;
   height: 28px;
   margin: 0;
-  accent-color: var(--bosque);
+  accent-color: var(--avance);
 }
 
 .vistas {
@@ -392,7 +419,7 @@
   margin-top: 8px;
   padding: 10px 14px;
   border-radius: 12px;
-  background: var(--crema);
+  background: var(--brillo);
 }
 
 @keyframes espera {
@@ -470,7 +497,7 @@
   place-items: center;
   overflow: auto;
   padding: 24px;
-  background: rgb(18 60 54 / 60%);
+  background: color-mix(in srgb, var(--texto) 60%, transparent);
 }
 
 .dialogo {

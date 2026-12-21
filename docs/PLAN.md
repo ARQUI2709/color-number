@@ -39,7 +39,7 @@ Juego de colorear por números en cuadrícula, para que un niño en edad preesco
 | 1 | ¿Un solo jugador o varios perfiles? | Uno solo | Uno solo |
 | 2 | ¿Cuenta personal u organización de GitHub? | Cuenta personal | Cuenta personal: `ARQUI2709` (repositorio ya creado) |
 | 3 | ¿Licencia del código? | MIT | MIT (`LICENSE` ya está en el repositorio) |
-| 4 | ¿Cómo se abre la zona de adultos? | Mantener presionado 3 segundos y resolver una suma | Mantener presionado 3 segundos y resolver una suma |
+| 4 | ¿Cómo se abre la zona de adultos? | Mantener presionado 3 segundos y resolver una suma | Un toque y resolver una suma, sin espera |
 
 ---
 
@@ -85,10 +85,10 @@ flowchart TD
 
 ### Pantallas
 
-1. **Galería.** Miniaturas grandes, en gris las no pintadas y con color lo avanzado. Primero, el dibujo en curso. Sin textos necesarios.
+1. **Galería.** Miniaturas grandes, en gris las no pintadas y con color lo avanzado. Primero, los dibujos en curso; al final, los terminados. Sin textos necesarios.
 2. **Lienzo.** Dibujo al centro, colores abajo, botón de volver y botón de ayuda. Nada más.
 3. **Celebración.** Animación de 2–3 segundos y regreso a la galería.
-4. **Zona de adultos.** Se abre manteniendo presionado un botón 3 segundos y resolviendo una suma. Contiene sonido, respaldo, reiniciar dibujos, crear dibujo desde una imagen y créditos.
+4. **Zona de adultos.** Se abre tocando un botón y resolviendo una suma. Contiene colores, sonido, respaldo, reiniciar dibujos, crear dibujo desde una imagen y créditos.
 
 ### Reglas de experiencia
 
@@ -111,21 +111,27 @@ flowchart TD
 
 ### Paleta de la interfaz
 
-Tomada del dinosaurio del ícono. Es solo para la interfaz: cada dibujo trae su propia paleta.
+Tres temas que se eligen en la zona de adultos; el inicial es **Cielo**. Son solo para la interfaz: cada dibujo trae su propia paleta.
 
-| Variable | Color | Uso |
-|---|---|---|
-| `--fondo` | `#FFF8E7` | Fondo de todas las pantallas |
-| `--texto` | `#123C36` | Números y textos |
-| `--contorno` | `#1F5A4F` | Bordes y contornos |
-| `--verde` | `#85C959` | Color principal: botones y selección |
-| `--bosque` | `#40A160` | Anillo de avance |
-| `--naranja` | `#E37A33` | Acento: ayuda y celebración |
-| `--crema` | `#FAE99B` | Brillo de las casillas pendientes al pedir ayuda |
-| `--rosado` | `#F4888D` | Detalles; nunca como señal de error |
-| `--gris` | `#989A9C` | Partes sin pintar |
+| Variable | Cielo | Selva | Arcoíris | Uso |
+|---|---|---|---|---|
+| `--fondo` | `#CFE9FF` | `#CBF7D0` | `#FFFFFF` | Fondo de todas las pantallas |
+| `--texto` | `#12305C` | `#0F3D2C` | `#261D4F` | Textos y números de las casillas |
+| `--contorno` | `#2458A6` | `#1C7048` | `#4A3AA8` | Bordes y contornos |
+| `--principal` | `#62C3FF` | `#6FDC78` | `#3FD9CB` | Botones y selección |
+| `--avance` | `#1560CC` | `#7A3FD6` | `#CF1F86` | Anillo de avance y dibujo en curso |
+| `--pista` | `#A9D0F0` | `#A3DCAA` | `#E0DCF5` | Parte vacía del anillo |
+| `--acento` | `#FFD02E` | `#FFB01F` | `#FFCB2B` | Ayuda y celebración |
+| `--brillo` | `#FFE14A` | `#FFF04A` | `#FFE552` | Brillo de las casillas pendientes al pedir ayuda |
+| `--detalle` | `#FF8FAB` | `#FF9EC4` | `#FF94C8` | Detalles; nunca como señal de error |
+| `--gris` | `#6B7F95` | `#688373` | `#827E99` | Engranaje de la zona de adultos |
+| `--tarjeta` | `#FFFFFF` | `#F8FFF2` | `#D9EBFF` | Tarjetas de la galería |
+| `--suave` | `#BCD9F0` | `#B9E5BF` | `#E0DCF5` | Superficies suaves en la zona de adultos |
+| `--peligro` | `#A8275A` | `#A3245F` | `#A32246` | Borrar, solo en la zona de adultos |
 
-Los números van siempre en `--texto`, nunca en blanco sobre estos colores.
+En Arcoíris las tarjetas alternan cuatro colores (`--tarjeta` a `--tarjeta-4`); en los otros temas son iguales. Las cifras de los botones de color van en negro o en blanco, lo que mejor se lea sobre cada color. La pantalla de carga de la app instalada siempre es Cielo, porque el manifiesto es fijo.
+
+**Casillas sin pintar:** cada color del dibujo tiene su propio gris neutro, de `#9E9E9E` a `#F4F4F4`, repartido por orden de claridad. Así la figura se entiende antes de pintar, igual en el lienzo, la galería y la vista previa de adultos. Un contorno oscuro separa los números distintos, porque con muchos colores dos grises vecinos se parecen.
 
 ### Reconocer los números
 
@@ -143,10 +149,16 @@ Los números van siempre en `--texto`, nunca en blanco sobre estos colores.
 | Nivel | Cuadrícula (lado mayor) | Colores | Zoom |
 |---|---|---|---|
 | Fácil (inicio) | 8–16 | 5–10 | No hace falta |
-| Medio | 17–24 | 9–18 | Dos dedos; en iPhone hace falta para leer del 10 en adelante |
-| Difícil (más adelante) | 25–48 | 12–24 | Necesario: dos dedos |
+| Medio | 17–24 | 9–18 | Opcional: dos dedos |
+| Difícil (más adelante) | 25–48 | 12–24 | Opcional; ayuda en zonas con mucho detalle |
 
-Un dedo siempre pinta; dos dedos siempre mueven o amplían. Si entra un segundo dedo, el trazo termina y se conserva lo pintado. Mostrar los números de una cifra solo si la casilla mide 14 px o más, y los de dos cifras desde 18 px.
+Un dedo siempre pinta; dos dedos siempre mueven o amplían. Si entra un segundo dedo, el trazo termina y se conserva lo pintado.
+
+**Los números se ven siempre**, también con el dibujo completo a la vista:
+
+- Cada casilla lleva su número si mide 14 px o más (una cifra) o 18 px o más (dos cifras).
+- Si mide menos, las casillas vecinas del mismo número comparten uno más grande, en bloques de hasta `max(2, ceil(20 / px por casilla))` casillas de lado. Lo que no cabe en un bloque queda en tiras o casillas sueltas, con la letra más grande que entre.
+- Al pintar parte de un bloque solo cambia ese bloque; los demás números no se mueven.
 
 ---
 
@@ -248,12 +260,12 @@ La app **no busca en internet**: exigiría un servicio externo, mostraría resul
 Recibe píxeles RGBA y opciones; devuelve un `Dibujo`. No depende del navegador, así lo usan la app y `herramientas/convertir.mjs`.
 
 1. **Preparar:** reducir la imagen a máximo 1024 px y respetar la orientación.
-2. **Quitar fondo:** usar la transparencia; si no hay, borrar desde los bordes hacia adentro los colores parecidos al borde. Se puede desactivar.
-3. **Recortar** márgenes vacíos y ajustar a la cuadrícula sin deformar.
+2. **Quitar fondo:** usar la transparencia; si no hay, borrar desde los bordes hacia adentro los colores parecidos al borde, y la sombra del piso. Se puede desactivar.
+3. **Recortar** márgenes vacíos y ajustar a la cuadrícula sin deformar. Probar varios tamaños y posiciones, con el eje de simetría si lo hay, y elegir la que menos daña la figura.
 4. **Reducir colores** por agrupación en espacio Lab, con semilla fija para que el resultado sea repetible.
-5. **Asignar a cada casilla el color dominante**, no el promedio, que ensucia los bordes. Si la fuente ya es pixel art, leer píxel a píxel.
-6. **Fusionar** colores que un niño no distinguiría. El máximo es un tope, no una meta: usar solo los colores que aporten detalle, sin bajar del mínimo del nivel. Si faltan, separar primero tonos de las zonas grandes (luz y sombra).
-7. **Limpiar:** absorber zonas diminutas en la vecina más parecida, salvo las de alto contraste, que suelen ser ojos.
+5. **Asignar a cada casilla el color dominante**, no el promedio, que ensucia los bordes. Si la fuente ya es pixel art, leer píxel a píxel. Las líneas finas (contornos, sonrisas) se separan del relleno y se pintan continuas.
+6. **Fusionar** colores que un niño no distinguiría. El máximo es un tope, no una meta: usar solo los colores que aporten detalle, sin bajar del mínimo del nivel. Si faltan, buscar primero más colores reales de la imagen; solo después, agregar franjas de luz y sombra con color vivo.
+7. **Limpiar:** absorber zonas diminutas en la vecina más parecida, salvo las de alto contraste, que suelen ser ojos, narices y brillos.
 8. **Numerar** desde 1, de la mayor a la menor cantidad de casillas.
 9. **Avisar** si quedó con un solo color, casi vacío o con demasiadas zonas, y sugerir otro recorte o tamaño.
 
@@ -317,7 +329,7 @@ Ejemplo válido, útil como primer dibujo y dato de prueba:
 | `completado` | booleano | |
 | `actualizado` | fecha ISO | Para ordenar la galería |
 
-Otros almacenes: `ajustes` (sonido) y `dibujosPropios` (mismo formato de dibujo, creados desde imágenes; la imagen original no se guarda).
+Otros almacenes: `ajustes` (sonido y tema de colores) y `dibujosPropios` (mismo formato de dibujo, creados desde imágenes; la imagen original no se guarda).
 
 **Respaldo:** un archivo JSON con versión de formato, progreso, ajustes y dibujos propios. Exportar con `navigator.share` si admite archivos; si no, por descarga. Al importar, validar todo antes de escribir y pedir confirmación.
 
@@ -327,6 +339,9 @@ Otros almacenes: `ajustes` (sonido) y `dibujosPropios` (mismo formato de dibujo,
 
 | Regla | Caso límite | Resultado esperado |
 |---|---|---|
+| Los números se ven siempre | Dibujo de 48 casillas completo en un iPhone | Toda casilla pendiente tiene su número, propio o compartido con sus vecinas |
+| Los terminados van al final | Se termina un dibujo / se reinicia | Pasa al último lugar / vuelve a su sitio |
+| La zona de adultos abre con un toque | Suma mal resuelta | No entra |
 | Se pinta si el número coincide y está pendiente | Casilla ya pintada | No cambia nada, sin error |
 | Las casillas vacías no se pintan | Toque en `.` o fuera de la cuadrícula | Se ignora |
 | Completo = todas las casillas no vacías pintadas | Falta exactamente 1 | No celebra todavía |
@@ -396,7 +411,7 @@ importarRespaldo(archivo: File): Promise<Resumen>
 
 Después del hito 3 conviene probarlo con el niño. Lo que haga ahí pesa más que este plan.
 
-## 10. Pruebas — 254/254 superadas (175 de lógica y 79 en navegador)
+## 10. Pruebas — 296/296 superadas (208 de lógica y 88 en navegador)
 
 - Una prueba normal, una de límite y una inválida por cada regla de la sección 6.
 - Validación automática de todos los JSON en cada despliegue.
@@ -445,3 +460,9 @@ Después del hito 3 conviene probarlo con el niño. Lo que haga ahí pesa más q
 - 2026-12-21 — Los 23 dibujos nuevos, aprobados para publicar — David.
 - 2026-12-21 — Restaurar un respaldo combina en vez de reemplazar: de cada dibujo queda el avance más completo — *propuesta*: así no se pierde nada.
 - 2026-12-21 — La conversión de imágenes corre en un Web Worker — *propuesta*: la pantalla no se congela.
+- 2026-12-21 — La zona de adultos abre con un toque y la suma, sin espera — David. Reemplaza la presión de 3 segundos.
+- 2026-12-21 — Los dibujos terminados pasan al final de la galería — David.
+- 2026-12-21 — Los números se ven siempre y los grises muestran la figura — David. Un número compartido por bloques y contorno entre números distintos — *propuesta*.
+- 2026-12-21 — Paleta «Cielo» para la interfaz, elegida entre tres alternativas — David. Reemplaza la del dinosaurio.
+- 2026-12-21 — Convertidor más fiel a la imagen: contornos continuos, simetría y colores reales antes que inventados — David pidió la mejora; la técnica, *propuesta*.
+- 2026-12-21 — Tres temas de colores a elegir en la zona de adultos: Cielo, Selva y Arcoíris — David.

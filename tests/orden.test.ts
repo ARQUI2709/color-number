@@ -16,6 +16,14 @@ function progreso(dibujoId: string, dia: number, cambios: Partial<Progreso> = {}
   };
 }
 
+function terminado(dibujoId: string, dia: number, cambios: Partial<Progreso> = {}): Progreso {
+  return progreso(dibujoId, dia, {
+    pintadas: Uint8Array.of(1, 1),
+    completado: true,
+    ...cambios,
+  });
+}
+
 function ordenar(...progresos: Progreso[]): string {
   const mapa = new Map(progresos.map((p) => [p.dibujoId, p]));
   return ordenarGaleria(dibujos, mapa)
@@ -28,11 +36,27 @@ describe('ordenarGaleria', () => {
     expect(ordenar(progreso('b', 1), progreso('d', 3), progreso('c', 2))).toBe('dabc');
   });
 
-  it('no adelanta los completados ni los que no tienen nada pintado', () => {
-    const completado = progreso('d', 5, { pintadas: Uint8Array.of(1, 1), completado: true });
-    const sinPintar = progreso('c', 4, { pintadas: new Uint8Array(2) });
-    expect(ordenar(completado, sinPintar)).toBe('abcd');
-    expect(ordenar(completado, sinPintar, progreso('b', 1))).toBe('bacd');
+  it('no adelanta los que no tienen nada pintado', () => {
+    expect(ordenar(progreso('c', 4, { pintadas: new Uint8Array(2) }))).toBe('abcd');
+  });
+
+  it('manda los terminados al final, con el mas reciente de ultimo', () => {
+    expect(ordenar(terminado('a', 5))).toBe('bcda');
+    expect(ordenar(terminado('a', 5), terminado('b', 2), progreso('d', 1))).toBe('dcba');
+  });
+
+  it('con todos terminados el mas antiguo queda de primero', () => {
+    const todos = [terminado('a', 3), terminado('b', 1), terminado('c', 4), terminado('d', 2)];
+    expect(ordenar(...todos)).toBe('bdac');
+  });
+
+  it('entre terminados a la vez conserva el orden recibido', () => {
+    expect(ordenar(terminado('c', 1), terminado('a', 1))).toBe('bdac');
+  });
+
+  it('un terminado que se vuelve a empezar pasa a ser el dibujo en curso', () => {
+    expect(ordenar(terminado('b', 1), terminado('c', 2))).toBe('adbc');
+    expect(ordenar(progreso('b', 3), terminado('c', 2))).toBe('badc');
   });
 
   it('admite listas vacias y no modifica la recibida', () => {
@@ -48,6 +72,7 @@ describe('ordenarGaleria', () => {
         progreso('b', 3, { version: 2 }),
         progreso('c', 2, { pintadas: Uint8Array.of(1) }),
         progreso('x', 4),
+        terminado('a', 5, { version: 2 }),
       ),
     ).toBe('abcd');
   });
@@ -56,6 +81,7 @@ describe('ordenarGaleria', () => {
     const danado = progreso('c', 1, { actualizado: 'ayer' });
     expect(ordenar(danado)).toBe('cabd');
     expect(ordenar(danado, progreso('d', 1))).toBe('dabc');
+    expect(ordenar(terminado('a', 1), terminado('d', 5, { actualizado: 'ayer' }))).toBe('bcda');
   });
 });
 

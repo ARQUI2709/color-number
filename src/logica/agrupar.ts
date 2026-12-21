@@ -80,6 +80,48 @@ function buscarCentros(labs: Lab[], pesos: number[]): Lab[] {
 }
 
 /**
+ * El borde suavizado entre blanco y negro es gris, y ese gris no es del dibujo: cada pixel que
+ * mezcla los colores de sus dos lados toma el mas parecido de los dos.
+ */
+function limpiarBordes(
+  etiquetas: Uint8Array,
+  ancho: number,
+  datos: Uint8ClampedArray,
+  lisos: Uint8Array,
+): void {
+  const originales = etiquetas.slice();
+  const separar = (a: number, b: number): number =>
+    Math.abs(datos[a * 4]! - datos[b * 4]!) +
+    Math.abs(datos[a * 4 + 1]! - datos[b * 4 + 1]!) +
+    Math.abs(datos[a * 4 + 2]! - datos[b * 4 + 2]!);
+  for (let p = 0; p < etiquetas.length; p++) {
+    if (originales[p] === SIN_COLOR || lisos[p]) continue;
+    const x = p % ancho;
+    let mayor = SUAVE;
+    for (const salto of [1, ancho]) {
+      if (
+        salto === 1 ? x < 2 || x > ancho - 3 : p < 2 * ancho || p >= etiquetas.length - 2 * ancho
+      ) {
+        continue;
+      }
+      const antes = lisos[p - salto] ? p - salto : p - 2 * salto;
+      const despues = lisos[p + salto] ? p + salto : p + 2 * salto;
+      if (originales[antes] === SIN_COLOR || originales[despues] === SIN_COLOR) {
+        const dentro = originales[antes] === SIN_COLOR ? despues : antes;
+        if (mayor === SUAVE && lisos[dentro]) etiquetas[p] = originales[dentro]!;
+        continue;
+      }
+      const total = separar(antes, despues);
+      const haciaAntes = separar(p, antes);
+      const haciaDespues = separar(p, despues);
+      if (total <= mayor || haciaAntes + haciaDespues > total + SUAVE) continue;
+      mayor = total;
+      etiquetas[p] = originales[haciaAntes < haciaDespues ? antes : despues]!;
+    }
+  }
+}
+
+/**
  * Reduce los pixeles de la figura a unos pocos colores. Cada grupo toma su tono mas repetido,
  * no el promedio, asi los colores planos salen intactos.
  */
@@ -112,6 +154,7 @@ export function agruparColores(
       parecidos(i, i + salto)
     );
   };
+  const lisos = new Uint8Array(total);
   let totalFigura = 0;
   let totalPlanos = 0;
   for (let p = 0; p < total; p++) {
@@ -124,12 +167,14 @@ export function agruparColores(
     sumas[c * 3 + 1]! += datos[i + 1]!;
     sumas[c * 3 + 2]! += datos[i + 2]!;
     if (bordesSuaves && esPlano(p)) {
+      lisos[p] = 1;
       planos[c]!++;
       totalPlanos++;
     }
   }
   // Una foto con textura casi no tiene partes planas: ahi cuentan todos los pixeles.
-  const conteo = totalPlanos > totalFigura * 0.2 ? planos : cantidad;
+  const conBordes = totalPlanos > totalFigura * 0.2;
+  const conteo = conBordes ? planos : cantidad;
 
   const cajas: number[] = [];
   const labs: Lab[] = [];
@@ -175,5 +220,6 @@ export function agruparColores(
   cajas.forEach((c, i) => (etiquetaDeCaja[c] = colorDeGrupo[grupoDeCaja[i]!]!));
   const etiquetas = new Uint8Array(total).fill(SIN_COLOR);
   for (let p = 0; p < total; p++) if (figura[p]) etiquetas[p] = etiquetaDeCaja[caja(p * 4)]!;
+  if (conBordes) limpiarBordes(etiquetas, ancho, datos, lisos);
   return { colores, etiquetas };
 }

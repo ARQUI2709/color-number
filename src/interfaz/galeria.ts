@@ -6,8 +6,6 @@ import { desplazarGirado } from './desplazamiento';
 import { ICONO_ADULTOS, ICONO_ESTRELLA } from './iconos';
 import { ajustarMiniatura, crearMiniatura } from './miniatura';
 
-export const ESPERA_ADULTOS_MS = 3000;
-
 /** Parte de la tarjeta que ocupa la miniatura. */
 const PROPORCION_MINIATURA = 0.86;
 
@@ -16,7 +14,6 @@ export interface OpcionesGaleria {
   dibujos: Dibujo[];
   progresos: Map<string, Progreso>;
   alElegir: (dibujo: Dibujo) => void;
-  /** Se llama tras mantener presionado 3 s el boton de adultos. */
   alAbrirAdultos: () => void;
 }
 
@@ -73,47 +70,12 @@ export function mostrarGaleria(contenedor: HTMLElement, opciones: OpcionesGaleri
   observador.observe(rejilla);
 }
 
-/** Un toque simple no hace nada: el nino no debe entrar por accidente. */
 function crearBotonAdultos(alAbrir: () => void): HTMLButtonElement {
   const boton = document.createElement('button');
   boton.type = 'button';
   boton.className = 'boton-adultos';
-  boton.setAttribute('aria-label', 'Zona de adultos: mantener presionado 3 segundos');
-  boton.innerHTML = `
-    <svg class="espera" viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="45" pathLength="100" transform="rotate(-90 50 50)" />
-    </svg>${ICONO_ADULTOS}`;
-  boton.style.setProperty('--espera', `${ESPERA_ADULTOS_MS}ms`);
-  let espera = 0;
-
-  function cancelar(): void {
-    clearTimeout(espera);
-    boton.classList.remove('presionado');
-  }
-
-  function empezar(): void {
-    cancelar();
-    boton.classList.add('presionado');
-    espera = window.setTimeout(() => {
-      cancelar();
-      // Otro dedo pudo abrir un dibujo mientras tanto.
-      if (boton.isConnected) alAbrir();
-    }, ESPERA_ADULTOS_MS);
-  }
-
-  boton.addEventListener('pointerdown', (evento) => {
-    if (evento.button !== 0) return;
-    // Al tactil se le captura el puntero solo: sin soltarlo no se sabe si el dedo sale.
-    if (boton.hasPointerCapture(evento.pointerId)) boton.releasePointerCapture(evento.pointerId);
-    empezar();
-  });
-  for (const tipo of ['pointerup', 'pointercancel', 'pointerleave', 'keyup', 'blur']) {
-    boton.addEventListener(tipo, cancelar);
-  }
-  boton.addEventListener('keydown', (evento) => {
-    if (evento.key !== 'Enter' && evento.key !== ' ') return;
-    evento.preventDefault();
-    if (!evento.repeat) empezar();
-  });
+  boton.setAttribute('aria-label', 'Zona de adultos');
+  boton.innerHTML = ICONO_ADULTOS;
+  boton.addEventListener('click', alAbrir);
   return boton;
 }

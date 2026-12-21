@@ -24,7 +24,7 @@ function progreso(dibujoId: string, casillas = 3, cambios: Partial<Progreso> = {
 
 const respaldo = (): Respaldo => ({
   progreso: [progreso('dino-verde'), progreso('propio-1', 144, { completado: true })],
-  ajustes: { sonido: false },
+  ajustes: { sonido: false, tema: 'selva' },
   dibujosPropios: [propio],
 });
 
@@ -41,8 +41,17 @@ describe('respaldo', () => {
   });
 
   it('acepta un respaldo vacio', () => {
-    const vacio: Respaldo = { progreso: [], ajustes: { sonido: true }, dibujosPropios: [] };
+    const vacio: Respaldo = {
+      progreso: [],
+      ajustes: { sonido: true, tema: 'cielo' },
+      dibujosPropios: [],
+    };
     expect(interpretarRespaldo(escribirRespaldo(vacio))).toEqual(vacio);
+  });
+
+  it('acepta un respaldo anterior, sin tema', () => {
+    const texto = alterado((j) => delete j.ajustes.tema);
+    expect(interpretarRespaldo(texto).ajustes).toEqual({ sonido: false, tema: 'cielo' });
   });
 
   it('al exportar omite el progreso propio sin dibujo o de otra version', () => {
@@ -62,6 +71,7 @@ describe('respaldo', () => {
     ['sin formato', alterado((j) => delete j.formato), /formato desconocido/],
     ['sin ajustes', alterado((j) => delete j.ajustes), /ajustes/],
     ['con sonido de otro tipo', alterado((j) => (j.ajustes.sonido = 'si')), /ajustes/],
+    ['con un tema que no existe', alterado((j) => (j.ajustes.tema = 'otro')), /ajustes/],
     ['sin progreso', alterado((j) => delete j.progreso), /lista de progreso/],
     ['sin dibujos', alterado((j) => delete j.dibujosPropios), /lista de dibujos/],
     ['con una fila corta', alterado((j) => (j.dibujosPropios[0].filas[0] = '.')), /fila 1/],

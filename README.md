@@ -15,7 +15,7 @@ Para que el niño no salga del juego en iPhone o iPad, activa Acceso guiado en A
 
 ## Zona de adultos
 
-En la galería, mantén presionado el botón de adultos 3 segundos y resuelve la suma. Ahí puedes crear dibujos desde una imagen, guardar o restaurar un respaldo, reiniciar dibujos y apagar el sonido. Las imágenes no salen del dispositivo.
+En la galería, toca el engranaje y resuelve la suma. Ahí puedes crear dibujos desde una imagen, guardar o restaurar un respaldo, reiniciar dibujos, cambiar los colores de la app y apagar el sonido. Las imágenes no salen del dispositivo.
 
 Guarda un respaldo antes de cambiar de dispositivo o borrar la app.
 

@@ -1,18 +1,6 @@
+import { canales, grisesDePaleta } from '../logica/colores';
 import type { Dibujo } from '../logica/dibujo';
 import { crearEstado } from '../logica/pintar';
-
-type Color = [number, number, number];
-
-function aColor(hex: string): Color {
-  const valor = parseInt(hex.slice(1), 16);
-  return [valor >> 16, (valor >> 8) & 255, valor & 255];
-}
-
-/** Gris medio segun la claridad del color: sin pintar, la figura ya se reconoce. */
-function aGris([r, g, b]: Color): Color {
-  const gris = Math.round(120 + 0.33 * (0.299 * r + 0.587 * g + 0.114 * b));
-  return [gris, gris, gris];
-}
 
 /**
  * Un pixel por casilla: CSS lo amplia sin suavizar. Asi muchas miniaturas ocupan
@@ -25,8 +13,8 @@ export function crearMiniatura(dibujo: Dibujo, pintadas?: Uint8Array): HTMLCanva
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
 
-  const colores = dibujo.paleta.map(aColor);
-  const grises = colores.map(aGris);
+  const colores = dibujo.paleta.map(canales);
+  const grises = grisesDePaleta(dibujo.paleta).map(canales);
   const imagen = ctx.createImageData(dibujo.ancho, dibujo.alto);
   crearEstado(dibujo).numeros.forEach((numero, i) => {
     if (numero === 0) return;

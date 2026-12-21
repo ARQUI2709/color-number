@@ -4,7 +4,7 @@ import { ICONO_ESTRELLA } from './iconos';
 export const DURACION_CELEBRACION_MS = 2600;
 
 const PAPELITOS = 40;
-const COLORES = ['--naranja', '--verde', '--crema', '--rosado', '--bosque'];
+const COLORES = ['--acento', '--principal', '--brillo', '--detalle', '--avance'];
 
 /** Animacion de 2 a 3 s sobre la pantalla actual. Se resuelve al terminar y se limpia sola. */
 export async function celebrar(contenedor: HTMLElement): Promise<void> {

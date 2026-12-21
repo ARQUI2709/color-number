@@ -3,6 +3,7 @@ import { guardarAjustes, leerAjustes } from '../datos/ajustes';
 import { hayAlmacenamiento } from '../datos/base';
 import { leerCreditos } from '../logica/creditos';
 import { cambiarSuma, crearSuma, esCorrecta } from '../logica/suma';
+import { TEMAS, type Tema } from '../logica/temas';
 import { estaInstalada } from '../pwa';
 import { CONSEJO_IMAGENES, mostrarCrearDibujo } from './crearDibujo';
 import { DibujosAdultos } from './dibujosAdultos';
@@ -10,6 +11,7 @@ import { ICONO_BORRAR_CIFRA } from './iconosAdultos';
 import { crear, crearBoton, crearSeccion, Mensaje, mostrarPagina } from './piezas';
 import { crearRespaldo } from './respaldoAdultos';
 import { activarSonido } from './sonido';
+import { aplicarTema } from './tema';
 
 export interface OpcionesAdultos {
   /** Vuelve a la galeria, que recarga dibujos y progreso. */
@@ -85,6 +87,7 @@ function mostrarMenu(contenedor: HTMLElement, opciones: OpcionesAdultos, guardad
   const { pantalla, cuerpo } = mostrarPagina(contenedor, 'Zona de adultos', opciones.alSalir);
   const dibujos = new DibujosAdultos(pantalla);
   const sonido = crearSonido();
+  const colores = crearColores();
 
   const alerta = crearAlertaAlmacenamiento();
 
@@ -93,16 +96,19 @@ function mostrarMenu(contenedor: HTMLElement, opciones: OpcionesAdultos, guardad
   cuerpo.append(
     crearNuevo(contenedor, opciones, guardado),
     dibujos.propios,
+    colores.seccion,
     sonido.seccion,
     dibujos.empezados,
     crearRespaldo(pantalla, () => {
       void dibujos.refrescar();
       void sonido.refrescar();
+      void colores.refrescar();
     }),
     crearAccesoGuiado(),
     crearCreditos(),
   );
   void sonido.refrescar();
+  void colores.refrescar();
   // Leer los dibujos es la primera prueba real de que el almacenamiento sirve.
   void dibujos.refrescar().then(() => {
     alerta.hidden = hayAlmacenamiento();
@@ -167,6 +173,35 @@ function crearNuevo(
     boton,
     crear('p', 'consejo', CONSEJO_IMAGENES),
   );
+}
+
+function crearColores(): { seccion: HTMLElement; refrescar: () => Promise<void> } {
+  const botones = new Map<Tema, HTMLElement>();
+  const mostrar = (tema: Tema): void => {
+    botones.forEach((boton, id) => boton.setAttribute('aria-pressed', String(id === tema)));
+    aplicarTema(tema);
+  };
+  const grupo = crear('div', 'temas');
+  for (const { id, nombre } of TEMAS) {
+    const boton = crearBoton(nombre, 'tema', () => {
+      mostrar(id);
+      void guardarAjustes({ tema: id });
+    });
+    boton.dataset['tema'] = id;
+    const muestra = crear('span', 'muestra');
+    for (const variable of ['--principal', '--acento', '--avance']) {
+      const color = crear('i');
+      color.style.background = `var(${variable})`;
+      muestra.append(color);
+    }
+    boton.prepend(muestra);
+    botones.set(id, boton);
+    grupo.append(boton);
+  }
+  return {
+    seccion: crearSeccion('Colores', grupo),
+    refrescar: async () => mostrar((await leerAjustes()).tema),
+  };
 }
 
 function crearSonido(): { seccion: HTMLElement; refrescar: () => Promise<void> } {

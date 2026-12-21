@@ -107,12 +107,19 @@ test.describe('IndexedDB', () => {
   test('el progreso y los ajustes sobreviven a recargar', async ({ page }) => {
     await abrir(page);
     expect(await page.evaluate((d) => window.datos.leerProgreso(d), dibujo)).toBeNull();
-    expect(await page.evaluate(() => window.datos.leerAjustes())).toEqual({ sonido: true });
+    expect(await page.evaluate(() => window.datos.leerAjustes())).toEqual({
+      sonido: true,
+      tema: 'cielo',
+    });
     await page.evaluate(async (d) => {
       const estado = window.datos.crearEstado(d);
       estado.pintadas[5] = 1;
       await window.datos.guardarProgreso(estado);
-      await window.datos.guardarAjustes({ sonido: false });
+      // Seguidos y sin esperar: ninguno pisa al otro.
+      await Promise.all([
+        window.datos.guardarAjustes({ sonido: false }),
+        window.datos.guardarAjustes({ tema: 'selva' }),
+      ]);
     }, dibujo);
 
     await abrir(page);
@@ -129,7 +136,7 @@ test.describe('IndexedDB', () => {
     expect(leido.pintadas.flatMap((p, i) => (p ? [i] : []))).toEqual([5]);
     expect(leido).toMatchObject({
       completado: false,
-      ajustes: { sonido: false },
+      ajustes: { sonido: false, tema: 'selva' },
       bases: ['color-number-db'],
       hay: true,
     });
@@ -257,7 +264,7 @@ test.describe('IndexedDB', () => {
     }, dibujo);
     expect(resultado).toEqual({
       otra: [7],
-      ajustes: { sonido: false },
+      ajustes: { sonido: false, tema: 'cielo' },
       fallos: ['rejected', 'rejected'],
       propios: [],
       borrado: null,
@@ -526,8 +533,8 @@ test.describe('PWA', () => {
       scope: './',
       display: 'standalone',
       orientation: 'portrait',
-      background_color: '#FFF8E7',
-      theme_color: '#FFF8E7',
+      background_color: '#cfe9ff',
+      theme_color: '#cfe9ff',
     });
     expect(manifiesto.icons).toHaveLength(2);
     for (const { src } of manifiesto.icons) {

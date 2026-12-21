@@ -1,6 +1,7 @@
 import type { Progreso } from '../datos/progreso';
 import type { Respaldo } from '../datos/respaldo';
 import { LADO_MAXIMO, leerDibujo, type Dibujo } from './dibujo';
+import { esTema, TEMA_INICIAL } from './temas';
 
 export const PREFIJO_PROPIO = 'propio-';
 
@@ -114,6 +115,9 @@ export function interpretarRespaldo(texto: string): Respaldo {
 
   const ajustes = json['ajustes'];
   exigir(esObjeto(ajustes) && typeof ajustes['sonido'] === 'boolean', 'ajustes no válidos');
+  // Los respaldos de la 0.3 no traen tema.
+  const tema = ajustes['tema'] ?? TEMA_INICIAL;
+  exigir(esTema(tema), 'ajustes no válidos');
   exigir(Array.isArray(json['dibujosPropios']), 'falta la lista de dibujos propios');
   exigir(Array.isArray(json['progreso']), 'falta la lista de progreso');
 
@@ -136,5 +140,5 @@ export function interpretarRespaldo(texto: string): Respaldo {
       `el progreso de "${uno.dibujoId}" no corresponde a su dibujo`,
     );
   }
-  return { progreso, ajustes: { sonido: ajustes['sonido'] }, dibujosPropios };
+  return { progreso, ajustes: { sonido: ajustes['sonido'], tema }, dibujosPropios };
 }

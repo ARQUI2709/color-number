@@ -42,7 +42,7 @@ export function crearRespaldo(pantalla: HTMLElement, alRestaurar: () => void): H
       titulo: '¿Restaurar este respaldo?',
       texto:
         `Trae ${contenido}. Se suma a lo que ya hay: de cada dibujo queda el avance más ` +
-        'completo. El sonido quedará como en el respaldo.',
+        'completo. El sonido y los colores quedarán como en el respaldo.',
       aceptar: 'Restaurar',
     });
     if (!si) {

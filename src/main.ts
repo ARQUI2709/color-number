@@ -10,6 +10,7 @@ import { mostrarGaleria } from './interfaz/galeria';
 import { mantenerVertical } from './interfaz/orientacion';
 import { mostrarPintar } from './interfaz/pantallaPintar';
 import { activarSonido } from './interfaz/sonido';
+import { aplicarTema } from './interfaz/tema';
 import type { Dibujo } from './logica/dibujo';
 import { aplicarActualizacion, registrarPwa } from './pwa';
 
@@ -57,5 +58,10 @@ function fallar(error: unknown): void {
 
 mantenerVertical(contenedor);
 registrarPwa();
-void leerAjustes().then(({ sonido }) => activarSonido(sonido));
-abrirGaleria().catch(fallar);
+leerAjustes()
+  .then(({ sonido, tema }) => {
+    activarSonido(sonido);
+    aplicarTema(tema);
+    return abrirGaleria();
+  })
+  .catch(fallar);

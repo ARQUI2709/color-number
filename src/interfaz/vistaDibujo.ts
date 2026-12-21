@@ -1,11 +1,10 @@
-import { oscurecer } from '../logica/colores';
+import { grisesDePaleta, oscurecer } from '../logica/colores';
 import type { Dibujo } from '../logica/dibujo';
 import { caracterANumero } from '../logica/numeros';
 import { FUENTE } from './lienzo';
+import { colorTema } from './tema';
 
 export type Modo = 'pintado' | 'numerado';
-
-const PENDIENTE = { fondo: '#eef1f2', linea: '#989a9c', numero: '#123c36' };
 
 /** Dibuja quieto un dibujo completo. `lado` es la resolucion del lado mayor. */
 export function dibujarVista(
@@ -22,22 +21,24 @@ export function dibujarVista(
   const ctx = lienzo.getContext('2d')!;
   const linea = Math.max(1, Math.round(casilla / 24));
   ctx.textAlign = 'center';
+  const colorNumero = colorTema('--texto');
+  const grises = grisesDePaleta(paleta);
 
   filas.forEach((fila, y) =>
     [...fila].forEach((caracter, x) => {
       const numero = caracterANumero(caracter);
       if (numero === 0) return;
-      const color = paleta[numero - 1]!;
       const pintado = modo === 'pintado';
-      ctx.fillStyle = pintado ? oscurecer(color, 0.75) : PENDIENTE.linea;
+      const color = (pintado ? paleta : grises)[numero - 1]!;
+      ctx.fillStyle = oscurecer(color, 0.75);
       ctx.fillRect(x * casilla, y * casilla, casilla, casilla);
-      ctx.fillStyle = pintado ? color : PENDIENTE.fondo;
+      ctx.fillStyle = color;
       const interior = casilla - 2 * linea;
       ctx.fillRect(x * casilla + linea, y * casilla + linea, interior, interior);
       if (pintado) return;
       const proporcion = numero < 10 ? 0.68 : 0.58;
       ctx.font = `800 ${casilla * proporcion}px ${FUENTE}, sans-serif`;
-      ctx.fillStyle = PENDIENTE.numero;
+      ctx.fillStyle = colorNumero;
       const base = (y + 0.5 + proporcion * 0.3525) * casilla;
       ctx.fillText(String(numero), (x + 0.5) * casilla, base);
     }),
@@ -71,7 +72,7 @@ function contornear(
   }
   ctx.lineCap = 'round';
   for (const [color, grosor] of [
-    ['#123c36', 0.34],
+    [colorTema('--texto'), 0.34],
     ['#ffffff', 0.14],
   ] as const) {
     ctx.strokeStyle = color;

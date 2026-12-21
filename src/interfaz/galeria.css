@@ -52,7 +52,19 @@
   overflow: hidden;
   border-radius: 20px;
   /* Mas oscuro que el fondo: asi tambien se ven los dibujos blancos. */
-  background: #efe5cb;
+  background: var(--tarjeta);
+}
+
+.tarjeta:nth-child(4n + 2) {
+  background: var(--tarjeta-2);
+}
+
+.tarjeta:nth-child(4n + 3) {
+  background: var(--tarjeta-3);
+}
+
+.tarjeta:nth-child(4n) {
+  background: var(--tarjeta-4);
 }
 
 .tarjeta:active {
@@ -70,7 +82,7 @@
 }
 
 .tarjeta.en-curso {
-  box-shadow: inset 0 0 0 6px var(--verde);
+  box-shadow: inset 0 0 0 6px var(--avance);
 }
 
 .terminado {
@@ -85,34 +97,16 @@
 }
 
 .boton-adultos {
-  position: relative;
   width: 56px;
   height: 56px;
   padding: 14px;
-  touch-action: none;
+  touch-action: manipulation;
+}
+
+.boton-adultos:active {
+  transform: scale(0.92);
 }
 
 .boton-adultos svg {
   display: block;
-  pointer-events: none;
-}
-
-.boton-adultos .espera {
-  position: absolute;
-  inset: 0;
-}
-
-.espera circle {
-  fill: none;
-  stroke: var(--naranja);
-  stroke-width: 9;
-  stroke-dasharray: 100 100;
-  stroke-dashoffset: 100;
-  visibility: hidden;
-}
-
-.presionado .espera circle {
-  visibility: visible;
-  stroke-dashoffset: 0;
-  transition: stroke-dashoffset var(--espera) linear;
 }

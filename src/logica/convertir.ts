@@ -1,10 +1,20 @@
-import { agruparColores } from './agrupar';
+import { agruparColores, type Color } from './agrupar';
 import { COLORES_POR_NIVEL, leerDibujo, type Dibujo, type Dificultad } from './dibujo';
 import { buscarOpacos, quitarFondo } from './fondo';
-import { buscarLimites, leerCasillas, rescatarDetalles, ubicarCuadricula } from './muestrear';
+import {
+  ajustarATrama,
+  buscarEje,
+  buscarLimites,
+  elegirCuadricula,
+  type Caja,
+  type Cuadricula,
+} from './cuadricula';
+import { igualarMitades, leerCasillas, pintarTrazos, rescatarDetalles } from './muestrear';
 import { detectarTrama } from './pixelArt';
-import { aFilas, buscarZonas, contarCasillas, numerar, type Rejilla } from './rejilla';
-import { fusionarColores, limpiarZonas, separarTonos } from './simplificar';
+import { aFilas, buscarZonas, numerar, type Rejilla } from './rejilla';
+import { fusionarColores, limpiarZonas } from './simplificar';
+import { separarTonos } from './sombrear';
+import { separarTrazos } from './trazos';
 
 export interface PixelesRGBA {
   ancho: number;
@@ -37,17 +47,21 @@ export interface Conversion {
   avisos: string[];
 }
 
-export const LADOS_POR_NIVEL: Record<
-  Dificultad,
-  { minimo: number; maximo: number; ideal: number }
-> = {
-  facil: { minimo: 8, maximo: 16, ideal: 16 },
-  medio: { minimo: 17, maximo: 24, ideal: 24 },
-  dificil: { minimo: 25, maximo: 48, ideal: 40 },
+export const LADOS_POR_NIVEL: Record<Dificultad, { minimo: number; maximo: number }> = {
+  facil: { minimo: 8, maximo: 16 },
+  medio: { minimo: 17, maximo: 24 },
+  dificil: { minimo: 25, maximo: 48 },
 };
 
 /** Zonas de hasta este tamano se absorben en la vecina. */
 const ZONA_DIMINUTA: Record<Dificultad, number> = { facil: 1, medio: 1, dificil: 2 };
+/** En casillas: una linea mas delgada se omite entera, salvo que falten colores. */
+const GROSOR_MINIMO: Record<Dificultad, number> = { facil: 1, medio: 0.3, dificil: 0.15 };
+const CONTORNO_GRUESO = 0.6;
+/** Algo mas que una casilla: un contorno que varia cerca del limite se leeria a pedazos. */
+const GROSOR_MAXIMO = 1.2;
+/** Un contorno no pasa de esta parte de la figura; algo mas grueso es una parte rellena. */
+const GROSOR_CONTORNO = 0.036;
 const NOMBRE_NIVEL: Record<Dificultad, string> = {
   facil: 'fácil',
   medio: 'medio',
@@ -103,10 +117,97 @@ function encuadrar(rejilla: Rejilla, ladoMinimo: number): Rejilla {
   return { ancho, alto, numeros };
 }
 
+function contarColores({ numeros }: Rejilla): number {
+  return new Set(numeros.filter(Boolean)).size;
+}
+
+function leerPixelArt(
+  etiquetas: Uint8Array,
+  anchoImagen: number,
+  cuadricula: Cuadricula,
+  colores: readonly Color[],
+  dificultad: Dificultad,
+): Rejilla {
+  const { minimo, maximo } = COLORES_POR_NIVEL[dificultad];
+  const leida = leerCasillas(etiquetas, anchoImagen, cuadricula, colores.length);
+  fusionarColores(leida, colores, minimo, maximo);
+  limpiarZonas(leida, colores, ZONA_DIMINUTA[dificultad], new Set(), true);
+  return encuadrar(leida, LADOS_POR_NIVEL[dificultad].minimo);
+}
+
+/** Versiones del dibujo, de mejor a peor: la siguiente sirve si faltan colores en la anterior. */
+function* leerIlustracion(
+  etiquetas: Uint8Array,
+  anchoImagen: number,
+  limites: Caja,
+  colores: readonly Color[],
+  dificultad: Dificultad,
+): Generator<Rejilla> {
+  const { minimo, maximo } = COLORES_POR_NIVEL[dificultad];
+  const lados = LADOS_POR_NIVEL[dificultad];
+  const largo = Math.max(limites.x1 - limites.x0, limites.y1 - limites.y0);
+  const casilla = largo / lados.maximo;
+  const grosorMaximo = Math.min(casilla * GROSOR_MAXIMO, largo * GROSOR_CONTORNO);
+  const trazos = separarTrazos(etiquetas, anchoImagen, grosorMaximo, casilla * 2, colores);
+  const eje = buscarEje(etiquetas, anchoImagen, limites);
+  const { relleno } = trazos;
+  const grosorMayor = trazos.grosorMayor / casilla;
+  // Un contorno grueso manda en la cuadricula; uno delgado se acomoda a ella.
+  const guia = grosorMayor >= CONTORNO_GRUESO ? etiquetas : relleno;
+  const elegir = (conContorno: boolean): (() => Cuadricula) => {
+    let elegida: Cuadricula | null = null;
+    return () =>
+      (elegida ??= elegirCuadricula(
+        conContorno ? guia : relleno,
+        anchoImagen,
+        limites,
+        lados,
+        colores,
+        eje,
+        conContorno,
+      ));
+  };
+  const conLineas = elegir(true);
+  const sinLineas = elegir(false);
+
+  const dibujar = (
+    soloImportantes: boolean,
+    grosorMinimo: number,
+    conContorno = grosorMayor >= grosorMinimo,
+  ): Rejilla => {
+    const cuadricula = (conContorno ? conLineas : sinLineas)();
+    const leida = leerCasillas(relleno, anchoImagen, cuadricula, colores.length);
+    const lineas = pintarTrazos(leida, trazos, anchoImagen, cuadricula, grosorMinimo);
+    const protegidas = rescatarDetalles(
+      etiquetas,
+      anchoImagen,
+      cuadricula,
+      leida,
+      colores,
+      soloImportantes,
+    );
+    for (const casilla of lineas) protegidas.add(casilla);
+    if (eje !== null) igualarMitades(leida, etiquetas, anchoImagen, cuadricula, protegidas, eje);
+    fusionarColores(leida, colores, minimo, maximo);
+    limpiarZonas(leida, colores, ZONA_DIMINUTA[dificultad], protegidas, false);
+    const dibujo = encuadrar(leida, lados.minimo);
+    return Math.max(dibujo.ancho, dibujo.alto) > lados.maximo
+      ? dibujar(soloImportantes, grosorMinimo, true)
+      : dibujo;
+  };
+  const rejilla = dibujar(true, GROSOR_MINIMO[dificultad]);
+  if (contarColores(rejilla) >= minimo) return yield rejilla;
+  // Antes de inventar tonos se buscan los que la imagen si tiene y se habian dejado por fuera.
+  const conMas = dibujar(false, GROSOR_MINIMO[dificultad]);
+  const mejor = contarColores(conMas) > contarColores(rejilla) ? conMas : rejilla;
+  yield mejor;
+  yield dibujar(false, 0);
+}
+
 /** Lanza un error con mensaje claro para el adulto si no sale un dibujo valido. */
 export function convertirImagen(pixeles: PixelesRGBA, opciones: OpcionesConversion): Conversion {
   const { dificultad } = opciones;
-  const { minimo, maximo } = COLORES_POR_NIVEL[dificultad];
+  const { minimo } = COLORES_POR_NIVEL[dificultad];
   const lados = LADOS_POR_NIVEL[dificultad];
   const avisos: string[] = [];
 
@@ -129,17 +230,25 @@ export function convertirImagen(pixeles: PixelesRGBA, opciones: OpcionesConversi
 
   const trama = detectarTrama(imagen);
   const { colores, etiquetas } = agruparColores(imagen, figura, !trama || trama.paso >= 4);
-  const cuadricula = ubicarCuadricula(limites, trama, lados);
-  const leida = leerCasillas(etiquetas, imagen.ancho, cuadricula, colores.length);
-  const protegidas = cuadricula.exacta
-    ? new Set<number>()
-    : rescatarDetalles(etiquetas, imagen.ancho, cuadricula, leida, colores);
-  fusionarColores(leida, colores, minimo, maximo);
-  limpiarZonas(leida, colores, ZONA_DIMINUTA[dificultad], protegidas, cuadricula.exacta);
-
-  const rejilla = encuadrar(leida, lados.minimo);
-  const usados = contarCasillas(rejilla.numeros, colores.length).slice(1).filter(Boolean).length;
-  const paleta = separarTonos(rejilla, colores, minimo);
+  const exacta = trama && ajustarATrama(limites, trama, lados);
+  const versiones = exacta
+    ? [leerPixelArt(etiquetas, imagen.ancho, exacta, colores, dificultad)]
+    : leerIlustracion(etiquetas, imagen.ancho, limites, colores, dificultad);
+  let usados = 0;
+  let rejilla: Rejilla = { ancho: 0, alto: 0, numeros: new Uint8Array() };
+  let paleta = null as Color[] | null;
+  const probadas: Rejilla[] = [];
+  const probar = (version: Rejilla, estricto: boolean): boolean => {
+    rejilla = { ...version, numeros: version.numeros.slice() };
+    usados = contarColores(version);
+    paleta = separarTonos(rejilla, colores, minimo, estricto);
+    return paleta !== null;
+  };
+  for (const version of versiones) {
+    probadas.push(version);
+    if (probar(version, true)) break;
+  }
+  if (!paleta) probadas.some((version) => probar(version, false));
   if (!paleta) {
     throw new Error(
       `No hay suficientes colores: el nivel ${NOMBRE_NIVEL[dificultad]} necesita al menos ${minimo}. ` +

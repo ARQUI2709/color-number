@@ -97,7 +97,7 @@ describe('vista', () => {
     expect(mover(-9000).y + 12 * 64).toBe(600 - MARGEN);
   });
 
-  it('muestra numeros desde 14 px, y de dos cifras desde 18 px', () => {
+  it('cada casilla lleva su numero desde 14 px, y el de dos cifras desde 18 px', () => {
     expect([numeroLegible(9, 14), numeroLegible(9, 13.9)]).toEqual([true, false]);
     expect([numeroLegible(10, 18), numeroLegible(10, 17.9)]).toEqual([true, false]);
   });

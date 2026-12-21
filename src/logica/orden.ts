@@ -12,6 +12,11 @@ export function progresoUtil(
   return sirve ? progreso : undefined;
 }
 
+/** Una fecha danada cuenta como la mas antigua. */
+function leerFecha(progreso: Progreso): number {
+  return Date.parse(progreso.actualizado) || 0;
+}
+
 /** El dibujo empezado y sin completar que se pinto mas recientemente. */
 export function buscarEnCurso(
   dibujos: readonly Dibujo[],
@@ -22,8 +27,7 @@ export function buscarEnCurso(
   for (const dibujo of dibujos) {
     const progreso = progresoUtil(dibujo, progresos);
     if (!progreso || progreso.completado || !progreso.pintadas.includes(1)) continue;
-    // Una fecha danada cuenta como la mas antigua, pero el dibujo sigue en curso.
-    const fecha = Date.parse(progreso.actualizado) || 0;
+    const fecha = leerFecha(progreso);
     if (fecha > masReciente) {
       enCurso = dibujo;
       masReciente = fecha;
@@ -32,11 +36,22 @@ export function buscarEnCurso(
   return enCurso;
 }
 
-/** Primero el dibujo en curso; el resto conserva el orden recibido. */
+/**
+ * Primero el dibujo en curso, luego los no terminados en el orden recibido y al final los
+ * terminados, con el mas reciente de ultimo.
+ */
 export function ordenarGaleria(
   dibujos: readonly Dibujo[],
   progresos: ReadonlyMap<string, Progreso>,
 ): Dibujo[] {
   const enCurso = buscarEnCurso(dibujos, progresos);
-  return enCurso ? [enCurso, ...dibujos.filter((d) => d !== enCurso)] : [...dibujos];
+  const pendientes: Dibujo[] = [];
+  const terminados: { dibujo: Dibujo; fecha: number }[] = [];
+  for (const dibujo of dibujos) {
+    const progreso = progresoUtil(dibujo, progresos);
+    if (progreso?.completado) terminados.push({ dibujo, fecha: leerFecha(progreso) });
+    else if (dibujo !== enCurso) pendientes.push(dibujo);
+  }
+  terminados.sort((a, b) => a.fecha - b.fecha);
+  return [...(enCurso ? [enCurso] : []), ...pendientes, ...terminados.map((t) => t.dibujo)];
 }

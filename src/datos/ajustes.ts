@@ -1,10 +1,12 @@
+import { TEMA_INICIAL, type Tema } from '../logica/temas';
 import { conBase, intentarEscribir, porGuardar } from './base';
 
 export interface Ajustes {
   sonido: boolean;
+  tema: Tema;
 }
 
-export const AJUSTES_INICIALES: Ajustes = { sonido: true };
+export const AJUSTES_INICIALES: Ajustes = { sonido: true, tema: TEMA_INICIAL };
 
 /** Los ajustes son un solo registro. */
 export const CLAVE_AJUSTES = 'ajustes';
@@ -20,8 +22,13 @@ export async function leerAjustes(): Promise<Ajustes> {
   return { ...AJUSTES_INICIALES, ...(porGuardar.ajustes.get(CLAVE_AJUSTES) ?? guardados) };
 }
 
-/** Nunca rechaza. */
-export async function guardarAjustes(ajustes: Ajustes): Promise<void> {
-  porGuardar.ajustes.set(CLAVE_AJUSTES, { ...ajustes });
-  await intentarEscribir();
+let enCurso = Promise.resolve();
+
+/** Cambia solo lo indicado, un cambio tras otro para que ninguno pise al anterior. Nunca rechaza. */
+export function guardarAjustes(cambios: Partial<Ajustes>): Promise<void> {
+  enCurso = enCurso.then(async () => {
+    porGuardar.ajustes.set(CLAVE_AJUSTES, { ...(await leerAjustes()), ...cambios });
+    await intentarEscribir();
+  });
+  return enCurso;
 }

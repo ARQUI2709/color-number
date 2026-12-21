@@ -90,12 +90,20 @@ async function deslizar(desde: [number, number], hasta: [number, number]): Promi
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-test('la galeria empieza por el dibujo en curso y marca los terminados', async ({ page }, info) => {
+test('la galeria empieza por el dibujo en curso y deja los terminados al final', async ({
+  page,
+}, info) => {
   await abrirGaleria(page);
   const tarjetas = page.locator('.tarjeta');
   await expect(tarjetas).toHaveCount(TOTAL);
   await expect(tarjetas.nth(0)).toHaveAttribute('aria-label', 'Dibujo 6');
   await expect(tarjetas.nth(1)).toHaveAttribute('aria-label', 'Dibujo 0');
+  for (const [i, n] of [3, 4, 11].entries()) {
+    await expect(tarjetas.nth(TOTAL - 3 + i)).toHaveAttribute(
+      'aria-label',
+      `Dibujo ${n}, terminado`,
+    );
+  }
   await expect(page.locator('.terminado')).toHaveCount(3);
   await expect(page.locator('.en-curso')).toHaveCount(1);
   expect((await tarjetas.nth(0).boundingBox())!.width).toBeGreaterThanOrEqual(140);
@@ -175,47 +183,29 @@ test('sin dibujos no falla', async ({ page }) => {
   await expect(adultos(page)).toBeVisible();
 });
 
-test('la zona de adultos se abre solo tras 3 segundos', async ({ page }, info) => {
+test('un toque en el engranaje abre la zona de adultos; un arrastre no', async ({ page }) => {
   await abrirGaleria(page);
   const caja = (await adultos(page).boundingBox())!;
-  const centro = { x: caja.x + caja.width / 2, y: caja.y + caja.height / 2 };
-  const tocar = (
-    type: 'touchStart' | 'touchMove' | 'touchEnd',
-    ...touchPoints: (typeof centro)[]
-  ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-  const presionado = page.locator('.boton-adultos.presionado');
-
-  await adultos(page).tap();
-  await expect(presionado).toHaveCount(0);
-
-  // Salir del boton cancela, aunque el dedo siga apoyado.
-  await tocar('touchStart', centro);
-  await expect(presionado).toHaveCount(1);
-  await tocar('touchMove', { x: 200, y: 200 });
-  await expect(presionado).toHaveCount(0);
-  await tocar('touchEnd');
-
-  await tocar('touchStart', centro);
-  await page.waitForTimeout(1500);
-  await capturar(info.outputPath('adultos.png'));
-  expect(await vecesAdultos(page)).toBe(0);
-  await tocar('touchEnd');
-  await page.waitForTimeout(2000);
+  expect(Math.min(caja.width, caja.height)).toBeGreaterThanOrEqual(48);
+  const [x, y] = [caja.x + caja.width / 2, caja.y + caja.height / 2];
+  const { width, height } = page.viewportSize()!;
+  await deslizar([x, y], [width / 2, height / 2]);
+  await deslizar([x, y - 20], [x, y + 20]);
+  // El clic de un toque puede llegar tarde: se le da tiempo antes de descartarlo.
+  await page.waitForTimeout(400);
   expect(await vecesAdultos(page)).toBe(0);
 
-  await tocar('touchStart', centro);
+  await page.touchscreen.tap(x, y);
   await expect.poll(() => vecesAdultos(page)).toBe(1);
-  await tocar('touchEnd');
 });
 
-test('la zona de adultos se abre manteniendo una tecla', async ({ page }) => {
+test('la zona de adultos se abre con el teclado', async ({ page }) => {
   await abrirGaleria(page);
   await adultos(page).focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.presionado')).toHaveCount(0);
-  await page.keyboard.down('Space');
-  await expect.poll(() => vecesAdultos(page)).toBe(1);
-  await page.keyboard.up('Space');
+  expect(await vecesAdultos(page)).toBe(1);
+  await page.keyboard.press('Space');
+  expect(await vecesAdultos(page)).toBe(2);
 });
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {

@@ -26,19 +26,32 @@ async function escribirSuma(page: Page, diferencia = 0): Promise<void> {
   await page.getByRole('button', { name: 'Entrar' }).tap();
 }
 
-/** Mantiene presionado el boton de adultos, como un dedo. */
-async function mantener(page: Page, ms: number): Promise<void> {
-  const caja = (await page.locator('.boton-adultos').boundingBox())!;
+const abrirSuma = (page: Page) => page.getByLabel('Zona de adultos').tap();
+
+/** Elige un numero y barre todo el lienzo: solo se pintan las casillas de ese numero. */
+async function pintarNumero(page: Page, numero: number): Promise<void> {
+  await page.locator(`[data-numero="${numero}"]`).tap();
+  const caja = (await page.locator('.lienzo').boundingBox())!;
   const cdp = await page.context().newCDPSession(page);
-  const punto = { x: caja.x + caja.width / 2, y: caja.y + caja.height / 2 };
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [punto] });
-  await page.waitForTimeout(ms);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const tocar = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: object[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints } as never);
+  const [izquierda, derecha] = [caja.x + 1, caja.x + caja.width - 1];
+  // Desde el centro: cerca de un boton, Chrome ajusta el toque hacia el y no empieza el trazo.
+  await tocar('touchStart', { x: caja.x + caja.width / 2, y: caja.y + caja.height / 2 });
+  let haciaDerecha = true;
+  // El pincel alcanza 12 px a cada lado y la casilla mide mas de 16: 40 px no dejan huecos.
+  for (let y = caja.y + 1; y < caja.y + caja.height; y += 40) {
+    await tocar('touchMove', { x: haciaDerecha ? izquierda : derecha, y });
+    await tocar('touchMove', { x: haciaDerecha ? derecha : izquierda, y });
+    haciaDerecha = !haciaDerecha;
+  }
+  await tocar('touchEnd');
+  await cdp.detach();
 }
 
 async function entrarAdultos(page: Page): Promise<void> {
   await page.goto('');
-  await mantener(page, 3300);
+  await abrirSuma(page);
   await escribirSuma(page);
   await expect(page.getByRole('heading', { name: 'Zona de adultos' })).toBeVisible();
 }
@@ -55,17 +68,68 @@ test('la galeria muestra todos los dibujos y funciona sin conexion', async ({ pa
   await expect(page.locator('.lienzo')).toBeVisible();
 });
 
-test('la zona de adultos exige 3 s y la suma correcta', async ({ page }) => {
+test('un toque abre la suma y solo la correcta deja entrar', async ({ page }) => {
   await page.goto('');
-  await mantener(page, 1500);
-  await expect(page.locator('.operacion')).toHaveCount(0);
-  await mantener(page, 3300);
+  // Un segundo toque seguido en el mismo sitio no debe activar nada de la suma.
+  const caja = (await page.getByLabel('Zona de adultos').boundingBox())!;
+  const [x, y] = [caja.x + caja.width / 2, caja.y + caja.height / 2];
+  await page.touchscreen.tap(x, y);
+  await page.touchscreen.tap(x, y);
+  await expect(page.locator('.operacion')).toContainText('= ?');
   const primera = await page.locator('.operacion').textContent();
   await escribirSuma(page, 1);
   await expect(page.getByText('No es el resultado')).toBeVisible();
   expect(await page.locator('.operacion').textContent()).not.toBe(primera);
   await escribirSuma(page);
   await expect(page.getByRole('heading', { name: 'Zona de adultos' })).toBeVisible();
+});
+
+test('el dibujo completado pasa al final y al repetirlo vuelve al principio', async ({ page }) => {
+  const ids = JSON.parse(readFileSync('public/dibujos/catalogo.json', 'utf8')) as string[];
+  const orden = () =>
+    tarjetas(page).evaluateAll((lista) => lista.map((t) => (t as HTMLElement).dataset['dibujo']));
+  const recorrido = () => page.locator('.galeria-lista').evaluate((lista) => lista.scrollTop);
+  const resto = ids.filter((id) => id !== 'dino-verde');
+  await page.goto('');
+  await page.locator('[data-dibujo="dino-verde"]').tap();
+  for (let numero = 1; numero <= 5; numero++) await pintarNumero(page, numero);
+
+  await expect(tarjetas(page)).toHaveCount(ids.length, { timeout: 10_000 });
+  expect(await orden()).toEqual([...resto, 'dino-verde']);
+  await expect(tarjetas(page).last().locator('.terminado')).toHaveCount(1);
+  expect(await recorrido()).toBe(0);
+  await expect(tarjetas(page).first()).toBeInViewport({ ratio: 0.9 });
+
+  await tarjetas(page).last().tap();
+  await page.getByLabel('Pintar otra vez').tap();
+  await pintarNumero(page, 1);
+  await page.getByLabel('Volver').tap();
+  await expect(tarjetas(page).first()).toHaveClass(/en-curso/);
+  expect(await orden()).toEqual(['dino-verde', ...resto]);
+  await expect(page.locator('.terminado')).toHaveCount(0);
+  expect(await recorrido()).toBe(0);
+});
+
+test('los colores se eligen en la zona de adultos y se conservan', async ({ page }, info) => {
+  const fondo = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await entrarAdultos(page);
+  const opcion = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(opcion('Cielo')).toHaveAttribute('aria-pressed', 'true');
+  expect(await fondo()).toBe('rgb(207, 233, 255)');
+  await opcion('Arcoíris').tap();
+  expect(await fondo()).toBe('rgb(255, 255, 255)');
+  await opcion('Selva').tap();
+  await expect(opcion('Selva')).toHaveAttribute('aria-pressed', 'true');
+  await expect(opcion('Cielo')).toHaveAttribute('aria-pressed', 'false');
+  await opcion('Selva').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath('colores.png') });
+
+  await page.reload();
+  await expect(tarjetas(page).first()).toBeVisible();
+  expect(await fondo()).toBe('rgb(203, 247, 208)');
+  await expect(page.locator('meta[name=theme-color]')).toHaveAttribute('content', '#cbf7d0');
+  await tarjetas(page).first().tap();
+  await expect(page.locator('.lienzo')).toBeVisible();
 });
 
 test('crea un dibujo desde una imagen, lo respalda y lo restaura', async ({ page }, info) => {

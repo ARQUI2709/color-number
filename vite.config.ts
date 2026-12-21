@@ -31,8 +31,8 @@ const pwa = VitePWA({
     scope: './',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#FFF8E7',
-    theme_color: '#FFF8E7',
+    background_color: '#cfe9ff',
+    theme_color: '#cfe9ff',
     icons: [
       { src: 'iconos/icono-180.png', sizes: '180x180', type: 'image/png' },
       { src: 'iconos/icono-512.png', sizes: '512x512', type: 'image/png' },

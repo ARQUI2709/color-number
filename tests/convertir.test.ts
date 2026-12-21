@@ -266,6 +266,116 @@ describe('colores', () => {
   });
 });
 
+/** Muneco simetrico con contorno, orejas en punta, ojos con pupila y sombra en el piso. */
+const TINTA = '#2B1D1A';
+const PIEL = '#E59A3C';
+const CREMA = '#FBE3BC';
+const PUPILA = '#101010';
+const COLORES_MUNECO = [TINTA, PIEL, CREMA, PUPILA, '#FFFFFF', '#4A7FD0', '#C2455A'];
+
+function muneco(x: number, y: number): string | null {
+  const dx = Math.abs(x - 0.5);
+  const ovalo = (cx: number, cy: number, rx: number, ry: number): number =>
+    (Math.hypot((dx - cx) / rx, (y - cy) / ry) - 1) * Math.min(rx, ry);
+  const oreja = Math.max(0.06 - y, (Math.abs(dx - 0.2) - (y - 0.06) * 0.45) * 0.9, y - 0.3);
+  const partes: [number, string][] = [
+    [ovalo(0.11, 0.35, 0.025, 0.035), PUPILA],
+    [ovalo(0.11, 0.35, 0.07, 0.08), '#FFFFFF'],
+    [ovalo(0, 0.46, 0.05, 0.03), '#C2455A'],
+    [ovalo(0, 0.75, 0.13, 0.13), CREMA],
+    [ovalo(0, 0.38, 0.3, 0.2), PIEL],
+    [oreja, PIEL],
+    [ovalo(0, 0.74, 0.22, 0.2), '#4A7FD0'],
+  ];
+  for (const [distancia, color] of partes) {
+    if (distancia < -0.007) return color;
+    if (distancia < 0.007 && color !== PUPILA) return TINTA;
+  }
+  return null;
+}
+
+describe('ilustraciones con contorno', () => {
+  const LADO = 600;
+  const crear = (fondo: number[], sombra: number[]): PixelesRGBA =>
+    crearImagen(LADO, LADO, (px, py) => {
+      const color = muneco(px / LADO, py / LADO);
+      if (color) return rgba(color);
+      return Math.hypot((px / LADO - 0.5) / 0.4, (py / LADO - 0.93) / 0.035) < 1 ? sombra : fondo;
+    });
+  const imagen = crear(VACIO, [0, 0, 0, 54]);
+  const enNivel = (dificultad: Dificultad): string[][] =>
+    pintado(convertirImagen(imagen, opciones({ dificultad })));
+
+  it.each(NIVELES)('conserva los dos ojos con su pupila en %s', (dificultad) => {
+    // En facil la pupila puede tomar el color del contorno: son casi iguales.
+    const esPupila = (c?: string): boolean => c === PUPILA || c === TINTA;
+    for (const lado of ['izquierdo', 'derecho']) {
+      const ojos = enNivel(dificultad).filter((fila) => {
+        const mitad = lado === 'izquierdo' ? fila : [...fila].reverse();
+        return mitad.some(
+          (c, x) => x < fila.length / 2 && esPupila(c) && mitad[x - 1] === '#FFFFFF',
+        );
+      });
+      expect(ojos.length, lado).toBeGreaterThan(0);
+    }
+  });
+
+  it.each(NIVELES)('la silueta queda simetrica en %s', (dificultad) => {
+    for (const fila of enNivel(dificultad)) {
+      const silueta = fila.map((c) => c !== '.');
+      expect(silueta).toEqual([...silueta].reverse());
+    }
+  });
+
+  it('en dificil usa todo el tamano y el contorno no se corta', () => {
+    const filas = enNivel('dificil');
+    expect(Math.max(filas.length, filas[0]!.length)).toBeGreaterThanOrEqual(46);
+    const borde = filas.flatMap((fila, y) =>
+      fila.filter(
+        (c, x) =>
+          c !== '.' &&
+          [fila[x - 1], fila[x + 1], filas[y - 1]?.[x], filas[y + 1]?.[x]].some(
+            (v) => (v ?? '.') === '.',
+          ),
+      ),
+    );
+    expect(borde.filter((c) => c === TINTA).length).toBeGreaterThan(borde.length * 0.97);
+  });
+
+  it('no inventa tonos grises: los agregados son tan vivos como los de la imagen', () => {
+    const viveza = (hex: string): number => {
+      const [r, g, b] = rgba(hex) as [number, number, number];
+      return Math.max(r, g, b) - Math.min(r, g, b);
+    };
+    for (const dificultad of NIVELES) {
+      const nuevos = new Set(enNivel(dificultad).flat());
+      for (const conocido of ['.', ...COLORES_MUNECO]) nuevos.delete(conocido);
+      for (const hex of nuevos) expect(viveza(hex), hex).toBeGreaterThan(40);
+    }
+  });
+
+  it('quita la sombra del piso, transparente u opaca', () => {
+    const conFondo = crear(rgba('#FFD58A'), rgba('#D2AF72'));
+    const sinSombra = crear(VACIO, VACIO);
+    for (const dificultad of NIVELES) {
+      const esperado = pintado(convertirImagen(sinSombra, opciones({ dificultad })));
+      expect(enNivel(dificultad)).toEqual(esperado);
+      expect(pintado(convertirImagen(conFondo, opciones({ dificultad })))).toEqual(esperado);
+    }
+  });
+
+  it('una figura blanca de pocos colores alcanza el nivel dificil', () => {
+    const blanca = crearImagen(LADO, LADO, (px, py) => {
+      const color = muneco(px / LADO, py / LADO);
+      if (!color) return VACIO;
+      return rgba(color === PIEL || color === '#4A7FD0' ? '#FDFBF9' : color);
+    });
+    const { dibujo } = convertirImagen(blanca, opciones({ dificultad: 'dificil' }));
+    expect(dibujo.paleta.length).toBeGreaterThanOrEqual(12);
+    expect(dibujo.paleta[0]).toMatch(/^#FDFB/);
+  });
+});
+
 describe('imagenes que no sirven', () => {
   it('rechaza pixeles danados o vacios', () => {
     const datos = new Uint8ClampedArray(10);
@@ -315,7 +425,7 @@ describe('herramientas/convertir.mjs', () => {
       expect(status).toBe(1);
       expect(existsSync(join(salida, 'a-danada.json'))).toBe(false);
       const dibujo = leerDibujo(leerJson(join(salida, 'b-icono.json')));
-      expect([dibujo.ancho, dibujo.alto]).toEqual([40, 38]);
+      expect([dibujo.ancho, dibujo.alto]).toEqual([47, 44]);
       const revision = readFileSync(join(salida, 'revision.html'), 'utf8');
       for (const texto of ['Original', 'Numerado', 'Resultado', 'No se convirtió']) {
         expect(revision).toContain(texto);
