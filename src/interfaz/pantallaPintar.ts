@@ -8,13 +8,16 @@ import {
   estaCompleto,
   pintarTrazo,
   RADIO_PINCEL_PX,
+  type EstadoPintura,
 } from '../logica/pintar';
 import { ubicarEnCaja } from '../logica/orientacion';
 import { aCasillas, aplicarPellizco } from '../logica/vista';
 import { Botones } from './botones';
-import { ICONO_AYUDA, ICONO_REPETIR } from './iconos';
+import { celebrar } from './celebracion';
+import { ICONO_AYUDA, ICONO_REPETIR, ICONO_VOLVER } from './iconos';
 import { FUENTE, Lienzo } from './lienzo';
 import { giroActual } from './orientacion';
+import { sonarCelebracion, sonarNumeroCompleto, sonarPintada } from './sonido';
 
 /** Parte de la pantalla que puede ocupar la paleta. */
 const FONDO_PALETA = 0.35;
@@ -29,27 +32,67 @@ function crearControl(etiqueta: string, icono: string, alTocar: () => void): HTM
   return boton;
 }
 
-export function mostrarPintar(contenedor: HTMLElement, dibujo: Dibujo): void {
-  const estado = crearEstado(dibujo);
+export interface OpcionesPintar {
+  /** Casillas ya pintadas, si se continua un dibujo. */
+  pintadas?: Uint8Array;
+  alGuardar: (estado: EstadoPintura) => void;
+  alSalir: () => void;
+}
+
+export function mostrarPintar(
+  contenedor: HTMLElement,
+  dibujo: Dibujo,
+  opciones: OpcionesPintar,
+): void {
+  const estado = crearEstado(dibujo, opciones.pintadas);
   const gestos = new Gestos();
   const lienzo = new Lienzo(estado);
   const botones = new Botones(estado);
   let elegido: number | null = null;
   let esperaGuia = 0;
   let finAyuda = 0;
+  let sinGuardar = false;
+  let cerrada = false;
+  let terminado = estaCompleto(estado);
 
   const pantalla = document.createElement('div');
   pantalla.className = 'pantalla';
   const barra = document.createElement('div');
   barra.className = 'barra';
   const ayuda = crearControl('Ayuda', ICONO_AYUDA, ayudar);
-  barra.append(ayuda);
+  barra.append(crearControl('Volver', ICONO_VOLVER, salir), ayuda);
   pantalla.append(barra, lienzo.elemento, botones.elemento);
 
   function brillar(): void {
     const objetivo = buscarObjetivo(estado, elegido);
     lienzo.resaltar(objetivo?.tipo === 'casillas' ? objetivo.indices : []);
     botones.brillar(objetivo?.tipo === 'boton' ? objetivo.numero : null);
+  }
+
+  function guardar(): void {
+    if (!sinGuardar) return;
+    sinGuardar = false;
+    opciones.alGuardar(estado);
+  }
+
+  function guardarAlOcultar(): void {
+    if (document.visibilityState === 'hidden') guardar();
+  }
+
+  function cerrar(): void {
+    cerrada = true;
+    guardar();
+    clearTimeout(esperaGuia);
+    clearTimeout(finAyuda);
+    document.removeEventListener('visibilitychange', guardarAlOcultar);
+    observador.disconnect();
+    lienzo.detener();
+  }
+
+  function salir(): void {
+    if (cerrada) return;
+    cerrar();
+    opciones.alSalir();
   }
 
   /** Apaga el brillo y vuelve a contar la inactividad desde cero. */
@@ -74,7 +117,7 @@ export function mostrarPintar(contenedor: HTMLElement, dibujo: Dibujo): void {
   }
 
   function trazar(desde: Punto, hasta: Punto): void {
-    if (elegido === null) return;
+    if (elegido === null || terminado) return;
     // Al ampliar, el dibujo sigue por debajo de los botones: ahi no se pinta.
     const visible = recortarSegmento(desde, hasta, 0, 0, lienzo.area.ancho, lienzo.area.alto);
     if (!visible) return;
@@ -82,25 +125,35 @@ export function mostrarPintar(contenedor: HTMLElement, dibujo: Dibujo): void {
     const nuevas = pintarTrazo(estado, a, b, elegido, RADIO_PINCEL_PX / lienzo.vista.escala);
     if (nuevas.length === 0) return;
 
+    sinGuardar = true;
+    sonarPintada();
     lienzo.actualizar(nuevas);
     botones.actualizar(elegido);
     if (buscarPendientes(estado, elegido).length === 0) {
       botones.completar(elegido);
+      // Al terminar el dibujo suena la celebracion, no las dos a la vez.
+      if (!estaCompleto(estado)) sonarNumeroCompleto();
       elegido = null;
     }
     reiniciarGuia();
   }
 
-  function terminar(): void {
-    // Provisional: la celebracion llega en el hito 6 y la galeria en el 3.
+  /** Un dibujo ya completo se puede mirar o empezar de nuevo. */
+  function ofrecerRepetir(): void {
     ayuda.disabled = true;
     const repetir = crearControl('Pintar otra vez', ICONO_REPETIR, () => {
-      clearTimeout(esperaGuia);
-      observador.disconnect();
-      lienzo.detener();
-      mostrarPintar(contenedor, dibujo);
+      cerrar();
+      mostrarPintar(contenedor, dibujo, { ...opciones, pintadas: undefined });
     });
     botones.elemento.replaceChildren(repetir);
+  }
+
+  async function terminar(): Promise<void> {
+    terminado = true;
+    ayuda.disabled = true;
+    sonarCelebracion();
+    await celebrar(contenedor);
+    salir();
   }
 
   function ejecutar(acciones: Accion[]): void {
@@ -114,7 +167,8 @@ export function mostrarPintar(contenedor: HTMLElement, dibujo: Dibujo): void {
         );
       } else {
         botones.cambiarTrazo(false);
-        if (estaCompleto(estado) && !ayuda.disabled) terminar();
+        guardar();
+        if (!terminado && estaCompleto(estado)) void terminar();
       }
     }
   }
@@ -160,6 +214,8 @@ export function mostrarPintar(contenedor: HTMLElement, dibujo: Dibujo): void {
     lienzo.ajustar();
   }
 
+  if (terminado) ofrecerRepetir();
+  document.addEventListener('visibilitychange', guardarAlOcultar);
   contenedor.replaceChildren(pantalla);
   const observador = new ResizeObserver(acomodar);
   observador.observe(pantalla);

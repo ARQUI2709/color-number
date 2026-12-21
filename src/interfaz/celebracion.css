@@ -1,0 +1,81 @@
+/* Tapa la pantalla para que ningun toque la cambie durante la fiesta. */
+.celebracion {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Tira tan alta como la pantalla con el papelito al final: los % sirven aun con la app girada. */
+.celebracion i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 14px;
+  transform: translateY(-105%);
+  animation: caida 1.7s var(--demora) ease-in forwards;
+}
+
+.celebracion i::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 14px;
+  height: 20px;
+  border: 2px solid var(--contorno);
+  border-radius: 4px;
+  background: var(--color);
+  transform: rotate(var(--vueltas));
+  animation: vuelta 1.7s var(--demora) linear;
+}
+
+/* Abajo, en el lugar que deja la paleta: no tapa el dibujo terminado. */
+.estrella {
+  position: absolute;
+  left: 50%;
+  bottom: max(6%, var(--borde-abajo));
+  width: min(36%, 200px);
+  transform: translateX(-50%);
+  animation: aparicion 0.7s ease-out backwards;
+}
+
+.estrella svg {
+  display: block;
+}
+
+@keyframes caida {
+  to {
+    transform: translateY(5%);
+  }
+}
+
+@keyframes vuelta {
+  from {
+    transform: rotate(0);
+  }
+}
+
+@keyframes aparicion {
+  from {
+    transform: translateX(-50%) scale(0) rotate(-90deg);
+  }
+  65% {
+    transform: translateX(-50%) scale(1.2) rotate(12deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celebracion i {
+    transform: translateY(var(--quieto));
+  }
+
+  .celebracion i,
+  .celebracion i::after,
+  .estrella {
+    animation: none;
+  }
+}

@@ -1,0 +1,118 @@
+.galeria {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--fondo);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.galeria-barra {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: max(4px, var(--borde-arriba)) max(12px, var(--borde-derecha)) 0
+    max(12px, var(--borde-izquierda));
+}
+
+.galeria-lista {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 8px max(12px, var(--borde-derecha)) max(16px, var(--borde-abajo))
+    max(12px, var(--borde-izquierda));
+}
+
+/* Con la app girada, el desplazamiento lo hace desplazamiento.ts. */
+.giro-izquierda .galeria-lista,
+.giro-derecha .galeria-lista {
+  touch-action: none;
+}
+
+/* Dos columnas en iPhone y tres en iPad. */
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(140px, 28%), 1fr));
+  gap: 12px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.tarjeta {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1;
+  display: grid;
+  place-content: center;
+  overflow: hidden;
+  border-radius: 20px;
+  /* Mas oscuro que el fondo: asi tambien se ven los dibujos blancos. */
+  background: #efe5cb;
+}
+
+.tarjeta:active {
+  transform: scale(0.97);
+}
+
+/* Hacia adentro: el desplazamiento recorta lo que sobresale. */
+.tarjeta:focus-visible {
+  outline-offset: -4px;
+}
+
+.tarjeta canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.tarjeta.en-curso {
+  box-shadow: inset 0 0 0 6px var(--verde);
+}
+
+.terminado {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 26%;
+}
+
+.terminado svg {
+  display: block;
+}
+
+.boton-adultos {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  padding: 14px;
+  touch-action: none;
+}
+
+.boton-adultos svg {
+  display: block;
+  pointer-events: none;
+}
+
+.boton-adultos .espera {
+  position: absolute;
+  inset: 0;
+}
+
+.espera circle {
+  fill: none;
+  stroke: var(--naranja);
+  stroke-width: 9;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 100;
+  visibility: hidden;
+}
+
+.presionado .espera circle {
+  visibility: visible;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--espera) linear;
+}

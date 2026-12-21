@@ -42,6 +42,12 @@ async function casilla(page: Page, x: number, y: number): Promise<Punto> {
 
 const boton = (page: Page, numero: number) => page.locator(`[data-numero="${numero}"]`);
 
+async function abrirDino(page: Page): Promise<void> {
+  await page.goto('');
+  await page.getByRole('button', { name: dibujo.titulo }).tap();
+  await expect(page.locator('.lienzo')).toBeVisible();
+}
+
 async function pintarNumero(page: Page, numero: number): Promise<void> {
   await boton(page, numero).tap();
   for (let y = 0; y < dibujo.alto; y++) {
@@ -68,18 +74,35 @@ test.beforeEach(async ({ page, baseURL }) => {
 test.afterEach(() => expect(problemas).toEqual([]));
 
 test('completa el dibujo arrastrando, sin huecos', async ({ page }) => {
-  await page.goto('');
+  await abrirDino(page);
   await expect(page.locator('.numero')).toHaveCount(5);
   for (let numero = 1; numero <= 5; numero++) {
     await pintarNumero(page, numero);
     await expect(page.locator('.numero')).toHaveCount(5 - numero);
   }
+  // Tras la celebracion vuelve solo a la galeria, con el dibujo marcado como terminado.
+  await expect(page.locator('.celebracion')).toBeVisible();
+  await page.getByRole('button', { name: `${dibujo.titulo}, terminado` }).tap();
+  await expect(page.locator('.numero')).toHaveCount(0);
   await page.getByLabel('Pintar otra vez').tap();
   await expect(page.locator('.numero')).toHaveCount(5);
 });
 
+test('al recargar conserva lo pintado y se puede continuar', async ({ page }) => {
+  await abrirDino(page);
+  await pintarNumero(page, 1);
+  await expect(page.locator('.numero')).toHaveCount(4);
+  await abrirDino(page);
+  await expect(page.locator('.numero')).toHaveCount(4);
+  await pintarNumero(page, 2);
+  await expect(page.locator('.numero')).toHaveCount(3);
+  await page.getByLabel('Volver').tap();
+  await page.getByRole('button', { name: dibujo.titulo }).tap();
+  await expect(page.locator('.numero')).toHaveCount(3);
+});
+
 test('todos los botones caben, grandes y a la vista', async ({ page }) => {
-  await page.goto('');
+  await abrirDino(page);
   const { width, height } = page.viewportSize()!;
   for (let numero = 1; numero <= 5; numero++) {
     const caja = (await boton(page, numero).boundingBox())!;
@@ -93,7 +116,7 @@ test('todos los botones caben, grandes y a la vista', async ({ page }) => {
 test('al girar el dispositivo hacia cualquier lado, el juego sigue en vertical', async ({
   page,
 }, info) => {
-  await page.goto('');
+  await abrirDino(page);
   const { width, height } = page.viewportSize()!;
   const [corto, largo] = [Math.min(width, height), Math.max(width, height)];
   for (const [type, angle] of [
@@ -130,7 +153,7 @@ test('al girar el dispositivo hacia cualquier lado, el juego sigue en vertical',
 test('al completar un numero, los botones se acomodan solo al levantar el dedo', async ({
   page,
 }) => {
-  await page.goto('');
+  await abrirDino(page);
   await boton(page, 3).tap();
   const antes = await boton(page, 4).boundingBox();
   const lienzo = await page.locator('.lienzo').boundingBox();
@@ -146,7 +169,7 @@ test('al completar un numero, los botones se acomodan solo al levantar el dedo',
 });
 
 test('un dedo no mueve la pantalla y dos dedos amplian sin pintar', async ({ page }) => {
-  await page.goto('');
+  await abrirDino(page);
   await boton(page, 1).tap();
   const inicial = await boton(page, 1).getAttribute('aria-label');
   const { x, y } = (await page.locator('.lienzo').boundingBox())!;
@@ -185,7 +208,7 @@ test('un dedo no mueve la pantalla y dos dedos amplian sin pintar', async ({ pag
 });
 
 test('se puede arrastrar desde el boton hasta el dibujo', async ({ page }) => {
-  await page.goto('');
+  await abrirDino(page);
   const caja = (await boton(page, 5).boundingBox())!;
   const pie = await casilla(page, 3, 11);
   await arrastrar({ x: caja.x + caja.width / 2, y: caja.y + caja.height / 2 }, pie);
@@ -199,7 +222,7 @@ const contenido = (page: Page) =>
 
 test('la guia aparece a los 6 s sin pintar y la bombilla ayuda', async ({ page }) => {
   await page.clock.install({ time: 0 });
-  await page.goto('');
+  await abrirDino(page);
   await expect(page.locator('.numero')).toHaveCount(5);
   await page.clock.pauseAt(60_000);
   await boton(page, 2).tap(); // Reinicia la cuenta.
@@ -210,7 +233,7 @@ test('la guia aparece a los 6 s sin pintar y la bombilla ayuda', async ({ page }
   await page.clock.runFor(301);
   expect((await contenido(page)) === quieto).toBe(false);
 
-  await page.reload();
+  await abrirDino(page);
   await expect(page.locator('.numero')).toHaveCount(5);
   await page.getByLabel('Ayuda').tap();
   await expect(boton(page, 1)).toHaveClass(/brilla/);

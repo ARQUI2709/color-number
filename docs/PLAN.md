@@ -1,6 +1,6 @@
 # color-number — Plan de desarrollo
 
-> Estado: Nivel 9/11 · niveles 1–3 **aprobados** · hito 1 cerrado · hito 2 listo para revisión · Última actualización: 2026-12-21
+> Estado: Nivel 9/11 · niveles 1–3 **aprobados** · hito 1 cerrado · hitos 2 a 6 listos para revisión en el dispositivo · Última actualización: 2026-12-21
 
 Juego de colorear por números en cuadrícula, para que un niño en edad preescolar pinte y **aprenda a reconocer los números**. Un adulto puede convertir cualquier imagen en un dibujo para pintar. Sin publicidad, sin compras, sin cuentas y sin internet después de la primera carga. Código abierto, publicado en GitHub Pages.
 
@@ -386,15 +386,17 @@ importarRespaldo(archivo: File): Promise<Resumen>
 | Hito | Contenido | Se aprueba cuando |
 |---|---|---|
 | 1. Esqueleto ✅ | Vite, TypeScript, pruebas y despliegue mínimo | Abre desde la URL de Pages en el celular |
-| 2. Pintar arrastrando | `dino-verde`, números en botones y casillas, anillo de avance, pantalla fija, zoom con dos dedos, trazo continuo, ayuda y guía visual | Se completa el dibujo arrastrando el dedo, sin huecos ni retraso y sin que la pantalla se mueva |
-| 3. Guardar | Progreso, galería, PWA sin conexión | Sobrevive a cierre y modo avión |
-| 4. Convertir imágenes | Convertidor, vista previa y retoque en zona de adultos | Un dinosaurio de internet queda jugable en menos de 1 minuto |
-| 5. Contenido y respaldo | 24 dibujos, créditos, exportar e importar | David aprueba la revisión y restaura un respaldo |
-| 6. Pulir | Celebración, accesibilidad, README | El niño juega 10 minutos sin ayuda |
+| 2. Pintar arrastrando 🔎 | `dino-verde`, números en botones y casillas, anillo de avance, pantalla fija, zoom con dos dedos, trazo continuo, ayuda y guía visual | Se completa el dibujo arrastrando el dedo, sin huecos ni retraso y sin que la pantalla se mueva |
+| 3. Guardar 🔎 | Progreso, galería, PWA sin conexión | Sobrevive a cierre y modo avión |
+| 4. Convertir imágenes 🔎 | Convertidor, vista previa y retoque en zona de adultos | Un dinosaurio de internet queda jugable en menos de 1 minuto |
+| 5. Contenido y respaldo 🔎 | 24 dibujos, créditos, exportar e importar | David aprueba la revisión y restaura un respaldo |
+| 6. Pulir 🔎 | Celebración, accesibilidad, README | El niño juega 10 minutos sin ayuda |
+
+🔎 = desarrollado y probado en Chrome; falta que David lo apruebe en un iPhone o iPad.
 
 Después del hito 3 conviene probarlo con el niño. Lo que haga ahí pesa más que este plan.
 
-## 10. Pruebas — 85/85 superadas (64 de lógica y 21 en navegador)
+## 10. Pruebas — 254/254 superadas (175 de lógica y 79 en navegador)
 
 - Una prueba normal, una de límite y una inválida por cada regla de la sección 6.
 - Validación automática de todos los JSON en cada despliegue.
@@ -439,3 +441,7 @@ Después del hito 3 conviene probarlo con el niño. Lo que haga ahí pesa más q
 - 2026-12-21 — Un dedo apoyado en los botones no cuenta como segundo dedo — *propuesta*: así se puede pintar sosteniendo el iPad.
 - 2026-12-21 — Tipografía Nunito incluida en la app (licencia OFL) — *propuesta*.
 - 2026-12-21 — El juego se mantiene siempre en vertical — David. Contragirar la app en vez de mostrar un aviso de "gira el dispositivo" — *propuesta*: no interrumpe al niño.
+- 2026-12-21 — Desarrollar los hitos 3 a 6 en paralelo y publicarlos juntos, sin pausa entre hitos — David.
+- 2026-12-21 — Los 23 dibujos nuevos, aprobados para publicar — David.
+- 2026-12-21 — Restaurar un respaldo combina en vez de reemplazar: de cada dibujo queda el avance más completo — *propuesta*: así no se pierde nada.
+- 2026-12-21 — La conversión de imágenes corre en un Web Worker — *propuesta*: la pantalla no se congela.

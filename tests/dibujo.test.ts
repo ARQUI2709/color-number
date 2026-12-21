@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { leerDibujo, type Dificultad } from '../src/logica/dibujo';
 import { leerJson, RUTA_DINO } from './ayudas';
@@ -15,7 +15,14 @@ function conColores(dificultad: Dificultad, cantidad: number): unknown {
 }
 
 describe('dibujos publicados', () => {
-  it.each(readdirSync('public/dibujos'))('%s es valido y su id coincide', (archivo) => {
+  const archivos = readdirSync('public/dibujos').filter((archivo) => archivo !== 'catalogo.json');
+
+  it('el catalogo los nombra a todos, una sola vez', () => {
+    const ids = JSON.parse(readFileSync('public/dibujos/catalogo.json', 'utf8')) as string[];
+    expect(ids.map((id) => `${id}.json`).sort()).toEqual([...archivos].sort());
+  });
+
+  it.each(archivos)('%s es valido y su id coincide', (archivo) => {
     const dibujo = leerDibujo(leerJson(`public/dibujos/${archivo}`));
     expect(`${dibujo.id}.json`).toBe(archivo);
   });

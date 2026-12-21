@@ -1,5 +1,9 @@
 import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
 
+// Cada copia de trabajo puede usar su propio puerto.
+const puerto = process.env['PUERTO'] ?? '4173';
+const url = `http://localhost:${puerto}/color-number/`;
+
 const pantallas = {
   'iphone-vertical': { width: 390, height: 844 },
   'iphone-horizontal': { width: 844, height: 390 },
@@ -15,7 +19,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   use: {
-    baseURL: 'http://localhost:4173/color-number/',
+    baseURL: url,
     // Usa el Chrome instalado: no hay que descargar otro navegador.
     channel: 'chrome',
     hasTouch: true,
@@ -24,8 +28,8 @@ export default defineConfig({
   },
   projects,
   webServer: {
-    command: 'pnpm build && pnpm preview --port 4173 --strictPort',
-    url: 'http://localhost:4173/color-number/',
+    command: `pnpm build && pnpm preview --port ${puerto} --strictPort`,
+    url,
     reuseExistingServer: false,
   },
 });

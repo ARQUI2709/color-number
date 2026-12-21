@@ -15,9 +15,15 @@ export type Resultado = 'pintada' | 'otroNumero' | 'ignorada';
 /** Pincel generoso: distancia en pixeles desde el dedo hasta el borde de la casilla. */
 export const RADIO_PINCEL_PX = 12;
 
-export function crearEstado(dibujo: Dibujo): EstadoPintura {
+/** Con `pintadas` continua donde iba; se copian para no compartir el progreso guardado. */
+export function crearEstado(dibujo: Dibujo, pintadas?: Uint8Array): EstadoPintura {
   const numeros = Uint8Array.from([...dibujo.filas.join('')].map(caracterANumero));
-  return { dibujo, numeros, pintadas: new Uint8Array(numeros.length) };
+  return {
+    dibujo,
+    numeros,
+    pintadas:
+      pintadas?.length === numeros.length ? pintadas.slice() : new Uint8Array(numeros.length),
+  };
 }
 
 export function pintarCasilla(

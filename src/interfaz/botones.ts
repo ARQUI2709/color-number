@@ -25,6 +25,7 @@ export class Botones {
   constructor(private readonly estado: EstadoPintura) {
     this.elemento.className = 'paleta';
     estado.dibujo.paleta.forEach((color, i) => {
+      if (buscarPendientes(estado, i + 1).length === 0) return;
       const boton = this.crearBoton(i + 1, color);
       this.botones.set(i + 1, boton);
       this.elemento.append(boton);

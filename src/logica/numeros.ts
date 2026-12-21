@@ -8,3 +8,10 @@ export function caracterANumero(caracter: string): number {
   if (/^[a-o]$/.test(caracter)) return caracter.charCodeAt(0) - 'a'.charCodeAt(0) + 10;
   throw new Error(`Caracter no valido en el dibujo: "${caracter}"`);
 }
+
+/** Inversa de `caracterANumero`. */
+export function numeroACaracter(numero: number): string {
+  const caracter = '.123456789abcdefghijklmno'[numero];
+  if (caracter === undefined) throw new Error(`Numero de color no valido: ${numero}`);
+  return caracter;
+}
