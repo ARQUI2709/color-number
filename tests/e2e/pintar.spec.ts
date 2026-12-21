@@ -1,0 +1,219 @@
+import { writeFileSync } from 'node:fs';
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import type { Punto } from '../../src/logica/geometria';
+import { crearEstado } from '../../src/logica/pintar';
+import { ajustarVista } from '../../src/logica/vista';
+import { dino } from '../ayudas';
+
+const dibujo = dino();
+const { numeros } = crearEstado(dibujo);
+
+type Dedo = Punto & { id: number };
+type Fase = 'touchStart' | 'touchMove' | 'touchEnd';
+
+let cdp: CDPSession;
+let problemas: string[];
+
+/** En touchEnd se listan los dedos que siguen apoyados. */
+async function tocar(type: Fase, ...touchPoints: Dedo[]): Promise<void> {
+  await cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+}
+
+async function arrastrar(...puntos: Punto[]): Promise<void> {
+  await tocar('touchStart', { id: 0, ...puntos[0]! });
+  for (const punto of puntos.slice(1)) await tocar('touchMove', { id: 0, ...punto });
+  await tocar('touchEnd');
+}
+
+/** Centro en pantalla de una casilla, con el dibujo completo a la vista. */
+async function casilla(page: Page, x: number, y: number): Promise<Punto> {
+  const caja = (await page.locator('.lienzo').boundingBox())!;
+  const giro = await page.evaluate(() =>
+    innerWidth > innerHeight ? (screen.orientation.angle === 90 ? -90 : 90) : 0,
+  );
+  const area = { ancho: caja.width, alto: caja.height };
+  const vista = ajustarVista(giro ? { ancho: area.alto, alto: area.ancho } : area, dibujo);
+  const a = vista.x + (x + 0.5) * vista.escala;
+  const b = vista.y + (y + 0.5) * vista.escala;
+  if (giro === -90) return { x: caja.x + b, y: caja.y + caja.height - a };
+  if (giro === 90) return { x: caja.x + caja.width - b, y: caja.y + a };
+  return { x: caja.x + a, y: caja.y + b };
+}
+
+const boton = (page: Page, numero: number) => page.locator(`[data-numero="${numero}"]`);
+
+async function pintarNumero(page: Page, numero: number): Promise<void> {
+  await boton(page, numero).tap();
+  for (let y = 0; y < dibujo.alto; y++) {
+    const fila = [...numeros.slice(y * dibujo.ancho, (y + 1) * dibujo.ancho)];
+    if (!fila.includes(numero)) continue;
+    // Un solo salto de lado a lado: el trazo no puede dejar huecos.
+    await arrastrar(
+      await casilla(page, fila.indexOf(numero), y),
+      await casilla(page, fila.lastIndexOf(numero), y),
+    );
+  }
+}
+
+test.beforeEach(async ({ page, baseURL }) => {
+  problemas = [];
+  page.on('console', (m) => m.type() === 'error' && problemas.push(m.text()));
+  page.on('pageerror', (error) => problemas.push(error.message));
+  page.on('request', (r) => {
+    if (!r.url().startsWith(baseURL!)) problemas.push(`peticion externa: ${r.url()}`);
+  });
+  cdp = await page.context().newCDPSession(page);
+});
+
+test.afterEach(() => expect(problemas).toEqual([]));
+
+test('completa el dibujo arrastrando, sin huecos', async ({ page }) => {
+  await page.goto('');
+  await expect(page.locator('.numero')).toHaveCount(5);
+  for (let numero = 1; numero <= 5; numero++) {
+    await pintarNumero(page, numero);
+    await expect(page.locator('.numero')).toHaveCount(5 - numero);
+  }
+  await page.getByLabel('Pintar otra vez').tap();
+  await expect(page.locator('.numero')).toHaveCount(5);
+});
+
+test('todos los botones caben, grandes y a la vista', async ({ page }) => {
+  await page.goto('');
+  const { width, height } = page.viewportSize()!;
+  for (let numero = 1; numero <= 5; numero++) {
+    const caja = (await boton(page, numero).boundingBox())!;
+    expect(caja.width).toBeGreaterThanOrEqual(64);
+    expect(Math.min(caja.x, caja.y)).toBeGreaterThanOrEqual(0);
+    expect(caja.x + caja.width).toBeLessThanOrEqual(width);
+    expect(caja.y + caja.height).toBeLessThanOrEqual(height);
+  }
+});
+
+test('al girar el dispositivo hacia cualquier lado, el juego sigue en vertical', async ({
+  page,
+}, info) => {
+  await page.goto('');
+  const { width, height } = page.viewportSize()!;
+  const [corto, largo] = [Math.min(width, height), Math.max(width, height)];
+  for (const [type, angle] of [
+    ['landscapePrimary', 90],
+    ['landscapeSecondary', 270],
+  ] as const) {
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: largo,
+      height: corto,
+      deviceScaleFactor: 2,
+      mobile: true,
+      screenOrientation: { type, angle },
+    });
+    await expect(page.locator('#app')).toHaveClass(
+      angle === 90 ? 'giro-izquierda' : 'giro-derecha',
+    );
+    const pantalla = page.locator('.pantalla');
+    expect(await pantalla.evaluate((e) => [e.clientWidth, e.clientHeight])).toEqual([corto, largo]);
+    expect(await pantalla.boundingBox()).toEqual({ x: 0, y: 0, width: largo, height: corto });
+    // La parte de arriba del juego queda en la parte de arriba del dispositivo.
+    const lienzo = (await page.locator('.lienzo').boundingBox())!;
+    const paleta = (await page.locator('.paleta').boundingBox())!;
+    expect(lienzo.x < paleta.x).toBe(angle === 90);
+    // page.screenshot() devolveria la ventana a su orientacion inicial.
+    const { data } = await cdp.send('Page.captureScreenshot');
+    writeFileSync(info.outputPath(`giro-${angle}.png`), data, 'base64');
+    const numero = angle === 90 ? 1 : 2;
+    await pintarNumero(page, numero);
+    await expect(boton(page, numero)).toHaveCount(0);
+    expect(await page.evaluate(() => innerWidth > innerHeight)).toBe(true);
+  }
+});
+
+test('al completar un numero, los botones se acomodan solo al levantar el dedo', async ({
+  page,
+}) => {
+  await page.goto('');
+  await boton(page, 3).tap();
+  const antes = await boton(page, 4).boundingBox();
+  const lienzo = await page.locator('.lienzo').boundingBox();
+  const ojo = numeros.indexOf(3);
+  const punto = await casilla(page, ojo % dibujo.ancho, Math.floor(ojo / dibujo.ancho));
+  await tocar('touchStart', { id: 0, ...punto });
+  await expect(page.locator('.despedido')).toHaveCount(1);
+  expect(await boton(page, 4).boundingBox()).toEqual(antes);
+  await tocar('touchEnd');
+  await expect(page.locator('.numero')).toHaveCount(4);
+  await expect(page.locator('[aria-pressed="true"]')).toHaveCount(0);
+  expect(await page.locator('.lienzo').boundingBox()).toEqual(lienzo);
+});
+
+test('un dedo no mueve la pantalla y dos dedos amplian sin pintar', async ({ page }) => {
+  await page.goto('');
+  await boton(page, 1).tap();
+  const inicial = await boton(page, 1).getAttribute('aria-label');
+  const { x, y } = (await page.locator('.lienzo').boundingBox())!;
+  const cajas = () =>
+    page.evaluate(() => [
+      scrollX,
+      scrollY,
+      visualViewport!.scale,
+      visualViewport!.offsetTop,
+      ...[...document.querySelectorAll('.lienzo, .control, .numero')].flatMap((e) => {
+        const caja = e.getBoundingClientRect();
+        return [caja.x, caja.y, caja.width];
+      }),
+    ]);
+  await page.waitForTimeout(300); // Termina la transicion del boton elegido.
+  const antes = await cajas();
+  await arrastrar({ x: x + 3, y: y + 3 }, { x: x + 3, y: y + 200 }, { x: x + 3, y: y + 3 });
+  expect(await cajas()).toEqual(antes);
+  expect(await boton(page, 1).getAttribute('aria-label')).toBe(inicial);
+
+  // Los dos dedos empiezan sobre casillas vacias; al ampliar pasan por encima del dibujo.
+  const a = await casilla(page, 0, 0);
+  const b = await casilla(page, 1, 0);
+  const lejos = await casilla(page, 8, 8);
+  const foto = await page.locator('.lienzo').screenshot();
+  await tocar('touchStart', { id: 0, ...a });
+  await tocar('touchStart', { id: 0, ...a }, { id: 1, ...b });
+  await tocar('touchMove', { id: 0, ...a }, { id: 1, ...lejos });
+  await tocar('touchEnd', { id: 0, ...a });
+  // El dedo que queda no pinta aunque cruce casillas correctas.
+  await tocar('touchMove', { id: 0, ...lejos });
+  await tocar('touchEnd');
+  expect(await boton(page, 1).getAttribute('aria-label')).toBe(inicial);
+  expect(await cajas()).toEqual(antes);
+  expect((await page.locator('.lienzo').screenshot()).equals(foto)).toBe(false);
+});
+
+test('se puede arrastrar desde el boton hasta el dibujo', async ({ page }) => {
+  await page.goto('');
+  const caja = (await boton(page, 5).boundingBox())!;
+  const pie = await casilla(page, 3, 11);
+  await arrastrar({ x: caja.x + caja.width / 2, y: caja.y + caja.height / 2 }, pie);
+  await expect(boton(page, 5)).toHaveAttribute('aria-pressed', 'true');
+  await expect(boton(page, 5)).not.toHaveAttribute('aria-label', 'Número 5, faltan 6');
+});
+
+/** Pixeles del canvas; una captura de pantalla podria variar por otras causas. */
+const contenido = (page: Page) =>
+  page.locator('canvas').evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL());
+
+test('la guia aparece a los 6 s sin pintar y la bombilla ayuda', async ({ page }) => {
+  await page.clock.install({ time: 0 });
+  await page.goto('');
+  await expect(page.locator('.numero')).toHaveCount(5);
+  await page.clock.pauseAt(60_000);
+  await boton(page, 2).tap(); // Reinicia la cuenta.
+  await page.clock.runFor(100);
+  const quieto = await contenido(page);
+  await page.clock.runFor(5899); // 5999 ms desde que se eligio.
+  expect((await contenido(page)) === quieto).toBe(true);
+  await page.clock.runFor(301);
+  expect((await contenido(page)) === quieto).toBe(false);
+
+  await page.reload();
+  await expect(page.locator('.numero')).toHaveCount(5);
+  await page.getByLabel('Ayuda').tap();
+  await expect(boton(page, 1)).toHaveClass(/brilla/);
+  await page.clock.runFor(4000);
+  await expect(page.locator('.brilla')).toHaveCount(0);
+});

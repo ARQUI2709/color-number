@@ -1,49 +1,263 @@
+:root {
+  /* Paleta tomada del dinosaurio del icono (docs/PLAN.md, seccion 2) */
+  --fondo: #fff8e7;
+  --texto: #123c36;
+  --contorno: #1f5a4f;
+  --verde: #85c959;
+  --bosque: #40a160;
+  --naranja: #e37a33;
+  --crema: #fae99b;
+  --rosado: #f4888d;
+  --gris: #989a9c;
+  --borde-arriba: env(safe-area-inset-top);
+  --borde-derecha: env(safe-area-inset-right);
+  --borde-abajo: env(safe-area-inset-bottom);
+  --borde-izquierda: env(safe-area-inset-left);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
 body {
   margin: 0;
-  background: #fff8e7;
-  color: #263238;
-  font-family: ui-rounded, system-ui, sans-serif;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: Nunito, ui-rounded, system-ui, sans-serif;
+  font-weight: 800;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 4px solid var(--contorno);
+  outline-offset: 2px;
 }
 
 #app {
-  min-height: 100dvh;
+  position: fixed;
+  inset: 0;
+}
+
+/* Dispositivo acostado: la app se gira al reves y sigue en vertical. */
+#app.giro-izquierda,
+#app.giro-derecha {
+  inset: 50% auto auto 50%;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  height: 100dvw;
+}
+
+/* Los margenes de la camara y del sistema giran con la app. */
+#app.giro-izquierda {
+  transform: translate(-50%, -50%) rotate(-90deg);
+  --borde-arriba: env(safe-area-inset-left);
+  --borde-derecha: env(safe-area-inset-top);
+  --borde-abajo: env(safe-area-inset-right);
+  --borde-izquierda: env(safe-area-inset-bottom);
+}
+
+#app.giro-derecha {
+  transform: translate(-50%, -50%) rotate(90deg);
+  --borde-arriba: env(safe-area-inset-right);
+  --borde-derecha: env(safe-area-inset-bottom);
+  --borde-abajo: env(safe-area-inset-left);
+  --borde-izquierda: env(safe-area-inset-top);
+}
+
+/* El lienzo no se mueve con nada: ni desplazamiento, ni rebote, ni recarga al halar. */
+.pantalla {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: max(8px, var(--borde-arriba)) max(12px, var(--borde-derecha))
+    max(16px, var(--borde-abajo)) max(12px, var(--borde-izquierda));
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pantalla * {
+  touch-action: none;
+}
+
+.barra {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.lienzo {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  align-self: stretch;
+}
+
+.control {
+  width: 64px;
+  height: 64px;
+  padding: 10px;
+}
+
+.control:active {
+  transform: scale(0.92);
+}
+
+.control:disabled {
+  visibility: hidden;
+}
+
+.paleta {
+  flex: none;
+  display: flex;
+  flex-flow: row wrap;
+  place-content: center;
+  gap: 8px;
+}
+
+.paleta .control {
+  width: 88px;
+  height: 88px;
+  align-self: center;
+}
+
+/* Las medidas van en em: 1em es el lado del boton. */
+.numero {
+  position: relative;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+
+.numero[aria-pressed='true'] {
+  transform: scale(1.08);
+  /* Por fuera del anillo, para que el avance siempre se vea. */
+  box-shadow: 0 0 0 0.05em var(--texto);
+}
+
+.anillo {
+  position: absolute;
+  inset: 0;
+}
+
+.anillo circle {
+  fill: none;
+  stroke-width: 8;
+}
+
+.pista {
+  stroke: #dcd6c4;
+}
+
+.avance {
+  stroke: var(--bosque);
+  transition: stroke-dasharray 0.15s;
+}
+
+.cara {
+  position: absolute;
+  inset: 0.11em;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.cifra {
+  font-size: 0.44em;
+  line-height: 1;
+}
+
+.puntos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.03em;
+  width: 0.5em;
+}
+
+.puntos i {
+  flex: none;
+  width: 0.07em;
+  height: 0.07em;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.numero.brilla {
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.06em var(--naranja);
+  animation: latido 1.2s ease-in-out infinite;
+}
+
+.numero.completo {
+  animation: despedida 0.45s ease-in forwards;
+}
+
+.despedido {
+  visibility: hidden;
+}
+
+@keyframes latido {
+  50% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes despedida {
+  40% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+
+.aviso {
+  height: 100%;
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 24px;
+  padding: 24px;
+  text-align: center;
 }
 
-h1 {
-  margin: 0;
-}
+@media (prefers-reduced-motion: reduce) {
+  .numero,
+  .avance {
+    transition: none;
+  }
 
-.muestra {
-  display: flex;
-  gap: 4px;
-}
+  .numero.brilla {
+    animation: none;
+  }
 
-.casilla {
-  width: 56px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  font-size: 32px;
-  font-weight: 700;
-}
-
-.color-1 {
-  background: #81c784;
-}
-.color-2 {
-  background: #ffb74d;
-}
-.color-3 {
-  background: #64b5f6;
-}
-.color-4 {
-  background: #f48fb1;
-}
-.color-5 {
-  background: #fff176;
+  /* Casi instantanea, pero sigue avisando que termino. */
+  .numero.completo {
+    animation-duration: 1ms;
+  }
 }

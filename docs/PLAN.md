@@ -1,6 +1,6 @@
 # color-number — Plan de desarrollo
 
-> Estado: Nivel 4/11 · niveles 1–3 **aprobados** · hito 1 en curso · Última actualización: 2026-12-21
+> Estado: Nivel 9/11 · niveles 1–3 **aprobados** · hito 1 cerrado · hito 2 listo para revisión · Última actualización: 2026-12-21
 
 Juego de colorear por números en cuadrícula, para que un niño en edad preescolar pinte y **aprenda a reconocer los números**. Un adulto puede convertir cualquier imagen en un dibujo para pintar. Sin publicidad, sin compras, sin cuentas y sin internet después de la primera carga. Código abierto, publicado en GitHub Pages.
 
@@ -25,7 +25,7 @@ Juego de colorear por números en cuadrícula, para que un niño en edad preesco
 | Tema | Decisión |
 |---|---|
 | Jugador | Un niño en edad preescolar que está aprendiendo los números; no lee |
-| Dispositivo | iPhone y iPad, táctil, vertical y horizontal |
+| Dispositivo | iPhone y iPad, táctil, siempre en vertical |
 | Temas | Dinosaurios, animales, vehículos y espacio |
 | Dibujos nuevos | Un adulto elige una imagen y la app la vuelve pixel art numerado |
 | Pintar | Arrastrando el dedo; se pintan solo las casillas del número elegido |
@@ -92,7 +92,8 @@ flowchart TD
 
 ### Reglas de experiencia
 
-- Botones de 64 px o más, con el número grande. Todos los números visibles a la vez, en una o más filas y sin deslizar; si no caben en una pantalla pequeña, reducir los botones hasta 48 px. Con 24 colores en un iPhone vertical son unas 4 filas; en horizontal, la paleta va a un lado.
+- Botones de 64 px o más, con el número grande. Todos los números visibles a la vez, en una o más filas y sin deslizar; si no caben en una pantalla pequeña, reducir los botones hasta 48 px. Con 24 colores en un iPhone vertical son unas 4 filas.
+- **Siempre en vertical:** si se gira el dispositivo, el juego no cambia de forma ni de lugar; queda fijo respecto al aparato.
 - Tocar mal nunca borra, resta ni regaña.
 - **Lienzo fijo:** en la pantalla del lienzo nada se mueve con un dedo, en ninguna dirección: ni desplazamiento, ni rebote, ni recarga al halar. Solo dos dedos sobre el dibujo lo mueven o amplían; los botones y la paleta quedan siempre en su sitio.
 - **Círculo de avance:** cada botón tiene un anillo alrededor del número que se va llenando mientras el niño pinta, según las casillas pintadas de ese número sobre su total.
@@ -107,6 +108,24 @@ flowchart TD
 
 - No depender solo del color: cada botón y cada casilla pendiente llevan su número.
 - Sonidos suaves, activables. Respetar `prefers-reduced-motion`.
+
+### Paleta de la interfaz
+
+Tomada del dinosaurio del ícono. Es solo para la interfaz: cada dibujo trae su propia paleta.
+
+| Variable | Color | Uso |
+|---|---|---|
+| `--fondo` | `#FFF8E7` | Fondo de todas las pantallas |
+| `--texto` | `#123C36` | Números y textos |
+| `--contorno` | `#1F5A4F` | Bordes y contornos |
+| `--verde` | `#85C959` | Color principal: botones y selección |
+| `--bosque` | `#40A160` | Anillo de avance |
+| `--naranja` | `#E37A33` | Acento: ayuda y celebración |
+| `--crema` | `#FAE99B` | Brillo de las casillas pendientes al pedir ayuda |
+| `--rosado` | `#F4888D` | Detalles; nunca como señal de error |
+| `--gris` | `#989A9C` | Partes sin pintar |
+
+Los números van siempre en `--texto`, nunca en blanco sobre estos colores.
 
 ### Reconocer los números
 
@@ -176,6 +195,7 @@ color-number/
 - **Gestos:** `touch-action: none` en **toda** la pantalla del lienzo, no solo en el dibujo; evitar zoom por doble toque, selección de texto y menú contextual.
 - **Pantalla fija:** contenedor con `position: fixed; inset: 0; overflow: hidden` y `overscroll-behavior: none` en `html` y `body`. En iOS, además, cancelar `touchmove` con un escucha no pasivo y `gesturestart`. El movimiento con dos dedos se aplica al dibujo dentro del canvas, nunca a la página. La galería sí se desplaza normalmente.
 - **Límites del zoom:** no permitir alejar más que el dibujo completo ni sacarlo de la vista. Los gestos del sistema en los bordes no se pueden bloquear desde una web; dejar margen y recomendar *Acceso guiado*.
+- **Orientación:** Safari en iOS no deja bloquearla desde una web, así que la app se gira en sentido contrario (`src/interfaz/orientacion.ts`). En el hito 3, poner además `orientation: portrait` en el manifiesto, que Android sí respeta.
 - **Audio en iOS:** iniciar el contexto de audio con el primer toque. No depender de la vibración.
 - **Canvas nítido:** escalar por `devicePixelRatio` y redibujar solo lo que cambia.
 - **Actualizaciones:** aplicar la versión nueva al volver a la galería, nunca mientras el niño pinta.
@@ -317,6 +337,7 @@ Otros almacenes: `ajustes` (sonido) y `dibujosPropios` (mismo formato de dibujo,
 | El botón desaparece al completar su número | Se pinta la última casilla | Anillo cerrado, animación y botón fuera; ningún número queda elegido |
 | Al reabrir se conserva el avance | Números ya completos | Sus botones no aparecen; los demás muestran su anillo como estaba |
 | Un dedo nunca mueve la pantalla | Arrastre desde el fondo, la paleta o el borde del dibujo | Todo queda quieto; solo pinta si cruza casillas correctas |
+| El juego siempre está en vertical | Acostado a la izquierda / a la derecha / ventana ancha de computador | Se compensa el giro hacia cada lado; en computador no se gira, pero conserva la distribución vertical |
 | Dos dedos no sacan el dibujo de la vista | Alejar o mover más allá del límite | Se detiene en el límite; el dibujo sigue visible |
 | Tras el zoom no se pinta por accidente | Se levanta uno de los dos dedos | El dedo restante no pinta ni mueve hasta levantarse |
 | Dos dedos no pintan | Entra un segundo dedo a mitad del trazo | Termina el trazo y empieza el zoom |
@@ -364,7 +385,7 @@ importarRespaldo(archivo: File): Promise<Resumen>
 
 | Hito | Contenido | Se aprueba cuando |
 |---|---|---|
-| 1. Esqueleto | Vite, TypeScript, pruebas y despliegue mínimo | Abre desde la URL de Pages en el celular |
+| 1. Esqueleto ✅ | Vite, TypeScript, pruebas y despliegue mínimo | Abre desde la URL de Pages en el celular |
 | 2. Pintar arrastrando | `dino-verde`, números en botones y casillas, anillo de avance, pantalla fija, zoom con dos dedos, trazo continuo, ayuda y guía visual | Se completa el dibujo arrastrando el dedo, sin huecos ni retraso y sin que la pantalla se mueva |
 | 3. Guardar | Progreso, galería, PWA sin conexión | Sobrevive a cierre y modo avión |
 | 4. Convertir imágenes | Convertidor, vista previa y retoque en zona de adultos | Un dinosaurio de internet queda jugable en menos de 1 minuto |
@@ -373,7 +394,7 @@ importarRespaldo(archivo: File): Promise<Resumen>
 
 Después del hito 3 conviene probarlo con el niño. Lo que haga ahí pesa más que este plan.
 
-## 10. Pruebas — 0/0 superadas
+## 10. Pruebas — 85/85 superadas (64 de lógica y 21 en navegador)
 
 - Una prueba normal, una de límite y una inválida por cada regla de la sección 6.
 - Validación automática de todos los JSON en cada despliegue.
@@ -411,3 +432,10 @@ Después del hito 3 conviene probarlo con el niño. Lo que haga ahí pesa más q
 - 2026-12-21 — No usar bibliotecas de emojis como fuente de dibujos — David.
 - 2026-12-21 — Niveles 1–3 aprobados, con un solo jugador y zona de adultos por presión de 3 segundos y suma — David.
 - 2026-12-21 — Publicar en `main` y activar GitHub Pages con GitHub Actions — David.
+- 2026-12-21 — Paleta de la interfaz tomada del dinosaurio del ícono — David. Usos de cada color — *propuesta*.
+- 2026-12-21 — Hito 1 cerrado: la app abre desde Pages en el celular — David.
+- 2026-12-21 — El icono es un T-Rex a medio pintar — David.
+- 2026-12-21 — Elegir un número también reinicia los 6 s de la guía, para dar tiempo de buscarlo — *propuesta*.
+- 2026-12-21 — Un dedo apoyado en los botones no cuenta como segundo dedo — *propuesta*: así se puede pintar sosteniendo el iPad.
+- 2026-12-21 — Tipografía Nunito incluida en la app (licencia OFL) — *propuesta*.
+- 2026-12-21 — El juego se mantiene siempre en vertical — David. Contragirar la app en vez de mostrar un aviso de "gira el dispositivo" — *propuesta*: no interrumpe al niño.

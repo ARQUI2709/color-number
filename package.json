@@ -1,6 +1,6 @@
 {
   "name": "color-number",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -9,10 +9,14 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:navegador": "playwright test",
     "formato": "prettier --write .",
     "formato:revisar": "prettier --check ."
   },
   "devDependencies": {
+    "@fontsource/nunito": "^5.3.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
     "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",

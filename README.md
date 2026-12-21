@@ -11,7 +11,8 @@ Requiere Node 22 y pnpm.
 ```sh
 pnpm install
 pnpm dev      # desarrollo
-pnpm test     # pruebas
+pnpm test     # pruebas de la lógica
+pnpm test:navegador  # recorrido completo; usa el Chrome instalado
 pnpm build    # compila en dist/
 ```
 
@@ -19,4 +20,4 @@ Cada push a `main` ejecuta las pruebas y publica en <https://arqui2709.github.io
 
 ## Licencia
 
-[MIT](LICENSE)
+[MIT](LICENSE). Los recursos de terceros están en [CREDITOS.md](CREDITOS.md).
