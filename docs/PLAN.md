@@ -156,9 +156,9 @@ Un dedo siempre pinta; dos dedos siempre mueven o amplían. Si entra un segundo 
 
 **Los números se ven siempre**, también con el dibujo completo a la vista:
 
-- Cada casilla lleva su número si mide 14 px o más (una cifra) o 18 px o más (dos cifras).
-- Si mide menos, las casillas vecinas del mismo número comparten uno más grande, en bloques de hasta `max(2, ceil(20 / px por casilla))` casillas de lado. Lo que no cabe en un bloque queda en tiras o casillas sueltas, con la letra más grande que entre.
-- Al pintar parte de un bloque solo cambia ese bloque; los demás números no se mueven.
+- Cada casilla pendiente lleva su propio número, centrado y siempre dentro de ella: nunca ocupa varias casillas ni se omite.
+- Todos los números del dibujo tienen el mismo tamaño a cada zoom: el 68 % de la casilla (mínimo 13 px si cabe). Con el dibujo muy alejado se achican; el niño amplía con dos dedos.
+- Las dos cifras se estrechan lo justo para caber en la casilla; una cifra nunca se estrecha.
 
 ---
 

@@ -15,7 +15,7 @@ const grande = {
   ),
 };
 
-test('al pintar parte de un bloque no quedan restos', async ({ page }) => {
+test('al pintar no quedan restos de los numeros', async ({ page }) => {
   const errores: string[] = [];
   page.on('pageerror', (error) => errores.push(error.message));
   await page.route('**/dibujos/dino-verde.json', (ruta) => ruta.fulfill({ json: grande }));
@@ -34,7 +34,7 @@ test('al pintar parte de un bloque no quedan restos', async ({ page }) => {
   const [x, y] = [caja.x + caja.width / 2, caja.y + caja.height / 2];
   for (const numero of [1, 20]) {
     await page.locator(`[data-numero="${numero}"]`).tap();
-    // La ayuda redibuja los mismos bloques mientras se pintan.
+    // La ayuda redibuja las casillas que brillan mientras se pintan.
     await page.getByLabel('Ayuda').tap();
     await page.mouse.move(x - 80, y - 71);
     await page.mouse.down();

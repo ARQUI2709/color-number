@@ -69,8 +69,3 @@ export function aplicarPellizco(
 export function aCasillas(punto: Punto, vista: Vista): Punto {
   return { x: (punto.x - vista.x) / vista.escala, y: (punto.y - vista.y) / vista.escala };
 }
-
-/** Si la casilla alcanza para leer su propio numero; si no, se agrupa con las vecinas. */
-export function numeroLegible(numero: number, escala: number): boolean {
-  return escala >= (numero < 10 ? 14 : 18);
-}

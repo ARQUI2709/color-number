@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.4.2 — 2026-12-21
+
+- Cada casilla lleva su propio número, siempre dentro de ella y del mismo tamaño en todo el dibujo.
+
 ## 0.4.1 — 2026-12-21
 
 - Todos los números del dibujo tienen el mismo tamaño.

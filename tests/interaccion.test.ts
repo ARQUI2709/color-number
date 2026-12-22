@@ -5,7 +5,7 @@ import { buscarObjetivo } from '../src/logica/guia';
 import { calcularGiro, ubicarEnCaja } from '../src/logica/orientacion';
 import { disenarPaleta, medirBotones } from '../src/logica/paleta';
 import { crearEstado } from '../src/logica/pintar';
-import { ajustarVista, aplicarPellizco, MARGEN, numeroLegible } from '../src/logica/vista';
+import { ajustarVista, aplicarPellizco, MARGEN } from '../src/logica/vista';
 import { mini } from './ayudas';
 
 const p = (x: number, y: number) => ({ x, y });
@@ -95,11 +95,6 @@ describe('vista', () => {
     expect([mover(9000).x, mover(9000).y]).toEqual([MARGEN, MARGEN]);
     expect(mover(-9000).x + 12 * 64).toBe(390 - MARGEN);
     expect(mover(-9000).y + 12 * 64).toBe(600 - MARGEN);
-  });
-
-  it('cada casilla lleva su numero desde 14 px, y el de dos cifras desde 18 px', () => {
-    expect([numeroLegible(9, 14), numeroLegible(9, 13.9)]).toEqual([true, false]);
-    expect([numeroLegible(10, 18), numeroLegible(10, 17.9)]).toEqual([true, false]);
   });
 });
 

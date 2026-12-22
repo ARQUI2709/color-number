@@ -1,127 +1,76 @@
 import { describe, expect, it } from 'vitest';
-import {
-  agrupar,
-  ALTO_CIFRA,
-  anchoNumero,
-  cabeNumero,
-  casillasDe,
-  ladoBloque,
-  letraDelDibujo,
-} from '../src/logica/bloques';
+import { ALTO_CIFRA, anchoNumero, huecoDeCasilla, letraDeCasilla } from '../src/logica/bloques';
 import { colorNumero, contraste, grisesDePaleta } from '../src/logica/colores';
-import { crearEstado } from '../src/logica/pintar';
-import { mini } from './ayudas';
 
 /** Un iPhone con el dibujo de 48 casillas completo. */
 const LEJOS = 358 / 48;
-
-function repartir(filas: string[], escala = LEJOS, pintadas: number[] = []) {
-  const { numeros, dibujo } = crearEstado(mini(...filas));
-  const pendientes = [...numeros.keys()].filter((i) => numeros[i] !== 0 && !pintadas.includes(i));
-  const bloques = agrupar(pendientes, numeros, dibujo.ancho, escala);
-  for (const bloque of bloques) {
-    for (const i of casillasDe(bloque, dibujo.ancho)) expect(numeros[i]).toBe(bloque.numero);
-  }
-  // Cada pendiente, en un bloque y solo en uno.
-  const cubiertas = bloques.flatMap((b) => casillasDe(b, dibujo.ancho)).sort((a, b) => a - b);
-  expect(cubiertas).toEqual(pendientes);
-  return bloques;
+/** De la escala minima de la vista (1 px por casilla) a la casilla ampliada (64 px). */
+const ESCALAS = Array.from({ length: 64 * 8 }, (_, i) => 1 + i / 8);
+/** Lo que mide el numero dibujado: alto de las cifras y ancho tras estrecharlo. */
+function medidas(numero: number, escala: number) {
+  const letra = letraDeCasilla(escala);
+  const natural = letra * 0.6 * String(numero).length;
+  const ancho = Math.min(natural, anchoNumero(numero, letra, huecoDeCasilla(escala)));
+  return { letra, alto: letra * ALTO_CIFRA, ancho, natural };
 }
 
-const medidas = (bloques: { ancho: number; alto: number }[]) =>
-  bloques.map(({ ancho, alto }) => `${ancho}x${alto}`);
-
-describe('bloques de numeros', () => {
-  it('una zona grande se reparte en cuadrados con un solo numero', () => {
-    expect(medidas(repartir(Array(6).fill('111111')))).toEqual(['3x3', '3x3', '3x3', '3x3']);
-  });
-
-  it('de cerca, cada casilla lleva su numero', () => {
-    expect(medidas(repartir(['11', '11'], 14))).toEqual(['1x1', '1x1', '1x1', '1x1']);
-    expect(medidas(repartir(['aa', 'aa'], 18))).toEqual(['1x1', '1x1', '1x1', '1x1']);
-    expect([ladoBloque(9, 13.9), ladoBloque(10, 17.9)]).toEqual([2, 2]);
-  });
-
-  it('la casilla suelta y la tira de 1 de ancho tambien llevan numero', () => {
-    const suelta = repartir(['222', '212', '222']).filter((b) => b.numero === 1);
-    expect(medidas(suelta)).toEqual(['1x1']);
-    expect(medidas(repartir(['1111']))).toEqual(['3x1', '1x1']);
-    expect(medidas(repartir(['1', '1', '1', '1']))).toEqual(['1x3', '1x1']);
-  });
-
-  it('con dos cifras prefiere lo ancho; con una, lo alto', () => {
-    expect(medidas(repartir(['aaa', 'a..', 'a..']))[0]).toBe('3x1');
-    expect(medidas(repartir(['111', '1..', '1..']))[0]).toBe('1x3');
-  });
-
-  it('una zona a medio pintar solo agrupa lo que falta', () => {
-    const bloques = repartir(['111', '111', '111'], LEJOS, [0, 1, 2]);
-    expect(medidas(bloques)).toEqual(['3x2']);
-  });
-
-  it('no junta el fin de una fila con el comienzo de la siguiente', () => {
-    expect(medidas(repartir(['..1', '1..']))).toEqual(['1x1', '1x1']);
-  });
-
-  it('las casillas vacias y un dibujo sin pendientes no dan bloques', () => {
-    expect(agrupar([0, 1], new Uint8Array(2), 2, LEJOS)).toEqual([]);
-    expect(agrupar([], new Uint8Array([1]), 1, LEJOS)).toEqual([]);
-  });
-
-  it('cubre un dibujo de 48x48 con 24 colores muy mezclados', () => {
-    const filas = Array.from({ length: 48 }, (_, y) =>
-      Array.from({ length: 48 }, (_, x) => '123456789abcdefghijklmno'[(x * y) % 24]).join(''),
-    );
-    repartir(filas);
-    repartir(filas, 16);
-  });
-});
-
-describe('tamano de letra', () => {
-  it('nunca desaparece y cabe en el bloque mas pequeno de su escala', () => {
-    for (let escala = LEJOS; escala <= 64; escala += 0.25) {
-      const letra = letraDelDibujo(escala);
-      const lado = ladoBloque(1, escala) * escala;
-      expect(letra).toBeGreaterThanOrEqual(12.9);
-      expect(letra * ALTO_CIFRA).toBeLessThan(lado);
+describe('un numero en cada casilla', () => {
+  it.each([1, 9, 10, 24])('el %i cabe dentro de su casilla a cualquier escala', (numero) => {
+    for (const escala of ESCALAS) {
+      const { alto, ancho } = medidas(numero, escala);
+      // Con la cuadricula de los dos lados (un pixel por lado como mucho), sin tocarla.
+      const hueco = huecoDeCasilla(escala);
+      expect(hueco).toBeLessThanOrEqual(escala);
+      expect(hueco).toBeGreaterThanOrEqual(escala * 0.6);
+      expect(alto).toBeLessThan(hueco);
+      expect(ancho).toBeLessThan(hueco);
+      expect(ancho).toBeGreaterThan(0);
     }
   });
 
-  it('crece al ampliar mientras cada casilla lleva su numero', () => {
-    expect(letraDelDibujo(30)).toBeGreaterThan(letraDelDibujo(20));
-    expect(letraDelDibujo(64)).toBeGreaterThan(letraDelDibujo(30));
+  it('todos los numeros miden lo mismo de alto a una escala', () => {
+    for (const escala of [LEJOS, 10, 14, 20, 64]) {
+      const altos = [1, 7, 10, 24].map((numero) => medidas(numero, escala).alto);
+      expect(new Set(altos).size).toBe(1);
+    }
   });
 
-  it('dos cifras se estrechan para caber, una no', () => {
-    const letra = letraDelDibujo(14);
-    expect(anchoNumero(7, letra, 100)).toBeCloseTo(letra * 0.6);
+  it('una cifra nunca se estrecha', () => {
+    for (const escala of ESCALAS) {
+      const { ancho, natural } = medidas(7, escala);
+      expect(ancho).toBe(natural);
+    }
+  });
+
+  it('dos cifras se estrechan solo lo justo para caber', () => {
+    for (const escala of ESCALAS) {
+      const { ancho, natural } = medidas(24, escala);
+      expect(ancho).toBeGreaterThanOrEqual(natural * 0.65 - 1e-9);
+    }
+    const letra = letraDeCasilla(64);
     expect(anchoNumero(24, letra, 100)).toBeCloseTo(letra * 1.2);
-    expect(anchoNumero(24, letra, 14)).toBeLessThanOrEqual(14);
-    expect(anchoNumero(24, letra, 14)).toBeGreaterThanOrEqual(letra * 1.2 * 0.65 - 1e-9);
-    // Una cifra no se estrecha aunque el sitio sea angosto.
+    expect(anchoNumero(24, letra, 30)).toBeCloseTo(30 * 0.86);
     expect(anchoNumero(7, letra, 5)).toBeCloseTo(letra * 0.6);
   });
-});
 
-describe('numero en un trozo', () => {
-  it('cabe en cualquier bloque normal de su escala', () => {
-    for (let escala = LEJOS; escala <= 64; escala += 0.25) {
-      const letra = letraDelDibujo(escala);
-      for (const numero of [6, 24]) {
-        const lado = ladoBloque(numero, escala) * escala - 2;
-        expect(cabeNumero(numero, letra, lado, lado)).toBe(true);
-      }
-    }
+  it('de cerca se lee comodo y crece con el zoom', () => {
+    expect(letraDeCasilla(14)).toBeGreaterThanOrEqual(12.9);
+    expect(letraDeCasilla(30)).toBeGreaterThan(letraDeCasilla(20));
+    expect(letraDeCasilla(64)).toBeGreaterThan(letraDeCasilla(30));
+    expect(letraDeCasilla(64)).toBeCloseTo(64 * 0.68);
   });
 
-  it('un trozo de una casilla, de lejos, se queda sin numero en vez de achicarlo', () => {
-    const letra = letraDelDibujo(LEJOS);
-    expect(cabeNumero(6, letra, LEJOS, LEJOS)).toBe(false);
-    expect(cabeNumero(6, letra, 3 * LEJOS, LEJOS)).toBe(false);
-    expect(cabeNumero(6, letra, 2 * LEJOS, 2 * LEJOS)).toBe(true);
-    // Una cifra en una tira angosta no cabe sin estrecharse: se queda sin numero.
-    expect(cabeNumero(6, letra, letra * 0.6 - 1, 2 * LEJOS)).toBe(false);
-    expect(cabeNumero(6, letra, letra * 0.6, 2 * LEJOS)).toBe(true);
+  it('de muy lejos se achica pero no desaparece', () => {
+    let anterior = 0;
+    for (const escala of ESCALAS) {
+      const letra = letraDeCasilla(escala);
+      expect(letra).toBeGreaterThan(0);
+      expect(letra).toBeGreaterThanOrEqual(anterior);
+      anterior = letra;
+    }
+    // El iPhone con un dibujo de 48x48: casillas de 7,5 px y letra de unos 6 px.
+    expect(letraDeCasilla(LEJOS)).toBeGreaterThan(5.5);
+    expect(letraDeCasilla(1)).toBeLessThan(1);
   });
 });
 
