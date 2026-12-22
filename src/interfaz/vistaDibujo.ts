@@ -1,4 +1,5 @@
-import { grisesDePaleta, oscurecer } from '../logica/colores';
+import { ALTO_CIFRA, anchoNumero } from '../logica/bloques';
+import { colorNumero, grisesDePaleta, LINEA_CUADRICULA } from '../logica/colores';
 import type { Dibujo } from '../logica/dibujo';
 import { caracterANumero } from '../logica/numeros';
 import { FUENTE } from './lienzo';
@@ -21,8 +22,11 @@ export function dibujarVista(
   const ctx = lienzo.getContext('2d')!;
   const linea = Math.max(1, Math.round(casilla / 24));
   ctx.textAlign = 'center';
-  const colorNumero = colorTema('--texto');
   const grises = grisesDePaleta(paleta);
+  const numeros = grises.map((gris) => colorNumero(gris));
+  // Todos los numeros del mismo tamano, con una o dos cifras.
+  const letra = casilla * 0.62;
+  ctx.font = `800 ${letra}px ${FUENTE}, sans-serif`;
 
   filas.forEach((fila, y) =>
     [...fila].forEach((caracter, x) => {
@@ -30,17 +34,16 @@ export function dibujarVista(
       if (numero === 0) return;
       const pintado = modo === 'pintado';
       const color = (pintado ? paleta : grises)[numero - 1]!;
-      ctx.fillStyle = oscurecer(color, 0.75);
+      // La cuadricula, del mismo tono en todo el dibujo.
+      ctx.fillStyle = LINEA_CUADRICULA;
       ctx.fillRect(x * casilla, y * casilla, casilla, casilla);
       ctx.fillStyle = color;
       const interior = casilla - 2 * linea;
       ctx.fillRect(x * casilla + linea, y * casilla + linea, interior, interior);
       if (pintado) return;
-      const proporcion = numero < 10 ? 0.68 : 0.58;
-      ctx.font = `800 ${casilla * proporcion}px ${FUENTE}, sans-serif`;
-      ctx.fillStyle = colorNumero;
-      const base = (y + 0.5 + proporcion * 0.3525) * casilla;
-      ctx.fillText(String(numero), (x + 0.5) * casilla, base);
+      ctx.fillStyle = numeros[numero - 1]!;
+      const base = (y + 0.5) * casilla + (letra * ALTO_CIFRA) / 2;
+      ctx.fillText(String(numero), (x + 0.5) * casilla, base, anchoNumero(numero, letra, casilla));
     }),
   );
   if (zona.length > 0) contornear(ctx, zona, ancho, casilla);

@@ -113,6 +113,7 @@ export function mostrarPintar(
   function elegir(numero: number): void {
     elegido = numero;
     botones.elegir(numero);
+    lienzo.elegir(numero);
     reiniciarGuia();
   }
 
@@ -134,6 +135,7 @@ export function mostrarPintar(
       // Al terminar el dibujo suena la celebracion, no las dos a la vez.
       if (!estaCompleto(estado)) sonarNumeroCompleto();
       elegido = null;
+      lienzo.elegir(null);
     }
     reiniciarGuia();
   }

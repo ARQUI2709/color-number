@@ -466,3 +466,5 @@ Después del hito 3 conviene probarlo con el niño. Lo que haga ahí pesa más q
 - 2026-12-21 — Paleta «Cielo» para la interfaz, elegida entre tres alternativas — David. Reemplaza la del dinosaurio.
 - 2026-12-21 — Convertidor más fiel a la imagen: contornos continuos, simetría y colores reales antes que inventados — David pidió la mejora; la técnica, *propuesta*.
 - 2026-12-21 — Tres temas de colores a elegir en la zona de adultos: Cielo, Selva y Arcoíris — David.
+- 2026-12-21 — Números del mismo tamaño en todo el dibujo; gris un poco más oscuro que su casilla y más oscuro al elegir su color; cuadrícula de un solo tono sin contorno entre números — David. Una cifra nunca se estrecha: un trozo donde no cabe queda sin número hasta ampliar — *propuesta*.
+- 2026-12-21 — No pasar el convertidor a Python (servidor o Pyodide): las bibliotecas tal cual dan más casillas sueltas, y Pyodide pesa decenas de MB. Se portan a TypeScript solo las técnicas que mejoran fotos — David pidió validar; la ruta, *propuesta*.

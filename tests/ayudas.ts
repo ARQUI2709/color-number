@@ -15,10 +15,3 @@ export function dino(): Dibujo {
 export function mini(...filas: string[]): Dibujo {
   return { ...dino(), ancho: filas[0]!.length, alto: filas.length, filas };
 }
-
-const estilos = readFileSync('src/interfaz/estilos.css', 'utf8');
-
-/** Valor de --texto en un tema. */
-export function textoDeTema(tema: string): string {
-  return estilos.split(`[data-tema='${tema}'] {`)[1]!.match(/--texto: (#\w{6})/)![1]!;
-}

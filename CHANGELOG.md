@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.4.1 — 2026-12-21
+
+- Todos los números del dibujo tienen el mismo tamaño.
+- Los números son un gris un poco más oscuro que su casilla, y se oscurecen al elegir su color.
+- La cuadrícula tiene un solo tono y ya no marca dónde cambia el color.
+
 ## 0.4.0 — 2026-12-21
 
 - Los números se ven siempre, también en dibujos grandes sin ampliar.

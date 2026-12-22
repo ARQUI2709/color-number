@@ -1,12 +1,18 @@
-import { agrupar, ALTO_CIFRA, casillasDe, tamanoLetra, type Bloque } from '../logica/bloques';
-import { canales, grisesDePaleta, oscurecer } from '../logica/colores';
+import {
+  agrupar,
+  ALTO_CIFRA,
+  anchoNumero,
+  cabeNumero,
+  casillasDe,
+  letraDelDibujo,
+  type Bloque,
+} from '../logica/bloques';
+import { canales, colorNumero, grisesDePaleta, LINEA_CUADRICULA } from '../logica/colores';
 import type { EstadoPintura } from '../logica/pintar';
 import { ajustarVista, type Tamano, type Vista } from '../logica/vista';
 import { colorTema } from './tema';
 
 export const FUENTE = 'Nunito';
-/** Separa numeros distintos: la figura se entiende aunque dos grises vecinos se parezcan. */
-const CONTORNO = '#5c5f61';
 const CICLO_BRILLO_MS = 1200;
 /** Cambio de escala que rehace los bloques: un pellizco casi quieto no los hace parpadear. */
 const CAMBIO_ESCALA = 0.05;
@@ -27,11 +33,11 @@ export class Lienzo {
   vista: Vista = { escala: 1, x: 0, y: 0 };
 
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly colorNumero = colorTema('--texto');
   private readonly colorBrillo = canales(colorTema('--brillo')).join(', ');
-  private readonly bordes: string[];
   private readonly grises: string[];
-  private readonly lineas: string[];
+  /** Color de cada numero, normal y cuando su color esta elegido. */
+  private readonly numeros: string[];
+  private readonly numerosElegidos: string[];
   /**
    * Reparto de todo el dibujo, pintado o no: al pintar, un bloque se parte por dentro
    * y los demas numeros no se mueven.
@@ -44,14 +50,15 @@ export class Lienzo {
   private todo = true;
   private readonly sucios = new Set<number>();
   private brillantes: number[] = [];
+  private elegido: number | null = null;
 
   constructor(private readonly estado: EstadoPintura) {
     const ctx = this.elemento.getContext('2d');
     if (!ctx) throw new Error('Este navegador no permite dibujar en canvas');
     this.ctx = ctx;
-    this.bordes = estado.dibujo.paleta.map((color) => oscurecer(color, 0.75));
     this.grises = grisesDePaleta(estado.dibujo.paleta);
-    this.lineas = this.grises.map((gris) => oscurecer(gris, 0.88));
+    this.numeros = this.grises.map((gris) => colorNumero(gris));
+    this.numerosElegidos = this.grises.map((gris) => colorNumero(gris, true));
     this.bloqueDe = new Uint16Array(estado.numeros.length);
     this.elemento.className = 'lienzo';
     this.elemento.setAttribute('role', 'img');
@@ -90,6 +97,16 @@ export class Lienzo {
   resaltar(indices: number[]): void {
     this.actualizar(this.brillantes);
     this.brillantes = indices;
+  }
+
+  /** El numero del color elegido se oscurece en todo el dibujo. */
+  elegir(numero: number | null): void {
+    const antes = this.elegido;
+    this.elegido = numero;
+    this.bloques.forEach((bloque, i) => {
+      if (bloque.numero === antes || bloque.numero === numero) this.sucios.add(i);
+    });
+    this.pedirCuadro();
   }
 
   detener(): void {
@@ -149,11 +166,10 @@ export class Lienzo {
       this.dibujarPendiente(bloque, brillo);
       return;
     }
+    const fondo = estado.dibujo.paleta[bloque.numero - 1]!;
     for (const i of casillas) {
       if (estado.pintadas[i] === 0) continue;
-      const fondo = estado.dibujo.paleta[bloque.numero - 1]!;
-      const casilla = { columna: i % ancho, fila: Math.floor(i / ancho), ancho: 1, alto: 1 };
-      this.rellenar(casilla, this.bordes[bloque.numero - 1]!, fondo);
+      this.rellenar({ columna: i % ancho, fila: Math.floor(i / ancho), ancho: 1, alto: 1 }, fondo);
     }
     for (const trozo of agrupar(pendientes, estado.numeros, ancho, this.escalaBloques)) {
       this.dibujarPendiente(trozo, brillo);
@@ -161,47 +177,28 @@ export class Lienzo {
   }
 
   private dibujarPendiente(bloque: Bloque, brillo: number): void {
-    const { ctx, densidad } = this;
+    const { ctx, densidad, vista } = this;
     const { numero } = bloque;
-    const [linea, fondo] = [this.lineas[numero - 1]!, this.grises[numero - 1]!];
-    const { x0, x1, y0, y1 } = this.rellenar(bloque, linea, fondo, brillo);
+    const { x0, x1, y0, y1 } = this.rellenar(bloque, this.grises[numero - 1]!, brillo);
 
-    this.contornear(bloque);
-
-    // Deja un pixel libre arriba y abajo: si la cifra se saliera, al redibujar quedarian restos.
-    const letra = Math.min(
-      densidad * tamanoLetra(numero, (x1 - x0) / densidad, (y1 - y0) / densidad),
-      (y1 - y0 - 2) / ALTO_CIFRA,
-    );
+    // La misma letra en todo el dibujo; sigue al zoom aunque los bloques aun no se rehagan.
+    const escala = vista.escala / this.escalaBloques;
+    const letra = densidad * letraDelDibujo(this.escalaBloques) * escala;
+    const linea = this.grosorLinea();
+    if (!cabeNumero(numero, letra, x1 - x0 - 2 * linea, y1 - y0 - 2 * linea)) return;
+    const elegido = numero === this.elegido;
     ctx.font = `800 ${letra}px ${FUENTE}, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = this.colorNumero;
+    ctx.fillStyle = (elegido ? this.numerosElegidos : this.numeros)[numero - 1]!;
+    // Por si el trazo de alguna cifra se sale un poco: al redibujar no quedan restos fuera.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, y0, x1 - x0, y1 - y0);
+    ctx.clip();
     const base = (y0 + y1 + letra * ALTO_CIFRA) / 2;
-    // El ancho maximo estrecha las dos cifras que no caben.
-    ctx.fillText(String(numero), (x0 + x1) / 2, base, (x1 - x0) * 0.86);
-  }
-
-  /** Traza por dentro los lados que dan a otro numero: al redibujar no quedan restos. */
-  private contornear(bloque: Bloque): void {
-    const { ctx, estado } = this;
-    const { ancho, alto } = estado.dibujo;
-    const grosor = this.grosorLinea();
-    ctx.fillStyle = CONTORNO;
-    for (const i of casillasDe(bloque, ancho)) {
-      const [columna, fila] = [i % ancho, Math.floor(i / ancho)];
-      const otro = (vecina: number) => estado.numeros[vecina] !== bloque.numero;
-      const arriba = fila === 0 || otro(i - ancho);
-      const abajo = fila === alto - 1 || otro(i + ancho);
-      const izquierda = columna === 0 || otro(i - 1);
-      const derecha = columna === ancho - 1 || otro(i + 1);
-      if (!arriba && !abajo && !izquierda && !derecha) continue;
-      const { x0, x1, y0, y1 } = this.medir({ columna, fila, ancho: 1, alto: 1 });
-      if (arriba) ctx.fillRect(x0, y0, x1 - x0, grosor);
-      if (abajo) ctx.fillRect(x0, y1 - grosor, x1 - x0, grosor);
-      if (izquierda) ctx.fillRect(x0, y0, grosor, y1 - y0);
-      if (derecha) ctx.fillRect(x1 - grosor, y0, grosor, y1 - y0);
-    }
+    ctx.fillText(String(numero), (x0 + x1) / 2, base, anchoNumero(numero, letra, x1 - x0));
+    ctx.restore();
   }
 
   /** En casillas diminutas la linea va fina, para no quitarle sitio al numero. */
@@ -220,20 +217,30 @@ export class Lienzo {
     };
   }
 
-  private rellenar(sitio: Omit<Bloque, 'numero'>, borde: string, fondo: string, brillo = 0): Caja {
+  /**
+   * Fondo de cada casilla dentro de la cuadricula: la linea es del mismo tono en todo el
+   * dibujo, pintado o no, y se ve tambien dentro de los bloques.
+   */
+  private rellenar(sitio: Omit<Bloque, 'numero'>, fondo: string, brillo = 0): Caja {
     const { ctx } = this;
     const caja = this.medir(sitio);
-    const { x0, x1, y0, y1 } = caja;
     const linea = this.grosorLinea();
-    const [interiorX, interiorY] = [x1 - x0 - 2 * linea, y1 - y0 - 2 * linea];
-    ctx.fillStyle = borde;
-    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-    ctx.fillStyle = fondo;
-    ctx.fillRect(x0 + linea, y0 + linea, interiorX, interiorY);
-    if (brillo > 0) {
-      ctx.fillStyle = `rgba(${this.colorBrillo}, ${brillo})`;
-      ctx.fillRect(x0 + linea, y0 + linea, interiorX, interiorY);
+    ctx.fillStyle = LINEA_CUADRICULA;
+    ctx.fillRect(caja.x0, caja.y0, caja.x1 - caja.x0, caja.y1 - caja.y0);
+    const interiores: Caja[] = [];
+    for (let fila = sitio.fila; fila < sitio.fila + sitio.alto; fila++) {
+      for (let columna = sitio.columna; columna < sitio.columna + sitio.ancho; columna++) {
+        interiores.push(this.medir({ columna, fila, ancho: 1, alto: 1 }));
+      }
     }
+    const pintarInteriores = (color: string): void => {
+      ctx.fillStyle = color;
+      for (const { x0, x1, y0, y1 } of interiores) {
+        ctx.fillRect(x0 + linea, y0 + linea, x1 - x0 - 2 * linea, y1 - y0 - 2 * linea);
+      }
+    };
+    pintarInteriores(fondo);
+    if (brillo > 0) pintarInteriores(`rgba(${this.colorBrillo}, ${brillo})`);
     return caja;
   }
 }

@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { agrupar, casillasDe, ladoBloque, tamanoLetra } from '../src/logica/bloques';
-import { contraste, grisesDePaleta } from '../src/logica/colores';
+import {
+  agrupar,
+  ALTO_CIFRA,
+  anchoNumero,
+  cabeNumero,
+  casillasDe,
+  ladoBloque,
+  letraDelDibujo,
+} from '../src/logica/bloques';
+import { colorNumero, contraste, grisesDePaleta } from '../src/logica/colores';
 import { crearEstado } from '../src/logica/pintar';
-import { TEMAS } from '../src/logica/temas';
-import { mini, textoDeTema } from './ayudas';
+import { mini } from './ayudas';
 
 /** Un iPhone con el dibujo de 48 casillas completo. */
 const LEJOS = 358 / 48;
@@ -71,20 +78,70 @@ describe('bloques de numeros', () => {
 });
 
 describe('tamano de letra', () => {
-  it('nunca desaparece ni se sale de su bloque', () => {
-    for (let lado = LEJOS; lado <= 64; lado += 0.5) {
+  it('nunca desaparece y cabe en el bloque mas pequeno de su escala', () => {
+    for (let escala = LEJOS; escala <= 64; escala += 0.25) {
+      const letra = letraDelDibujo(escala);
+      const lado = ladoBloque(1, escala) * escala;
+      expect(letra).toBeGreaterThanOrEqual(12.9);
+      expect(letra * ALTO_CIFRA).toBeLessThan(lado);
+    }
+  });
+
+  it('crece al ampliar mientras cada casilla lleva su numero', () => {
+    expect(letraDelDibujo(30)).toBeGreaterThan(letraDelDibujo(20));
+    expect(letraDelDibujo(64)).toBeGreaterThan(letraDelDibujo(30));
+  });
+
+  it('dos cifras se estrechan para caber, una no', () => {
+    const letra = letraDelDibujo(14);
+    expect(anchoNumero(7, letra, 100)).toBeCloseTo(letra * 0.6);
+    expect(anchoNumero(24, letra, 100)).toBeCloseTo(letra * 1.2);
+    expect(anchoNumero(24, letra, 14)).toBeLessThanOrEqual(14);
+    expect(anchoNumero(24, letra, 14)).toBeGreaterThanOrEqual(letra * 1.2 * 0.65 - 1e-9);
+    // Una cifra no se estrecha aunque el sitio sea angosto.
+    expect(anchoNumero(7, letra, 5)).toBeCloseTo(letra * 0.6);
+  });
+});
+
+describe('numero en un trozo', () => {
+  it('cabe en cualquier bloque normal de su escala', () => {
+    for (let escala = LEJOS; escala <= 64; escala += 0.25) {
+      const letra = letraDelDibujo(escala);
       for (const numero of [6, 24]) {
-        const letra = tamanoLetra(numero, lado, lado);
-        expect(letra).toBeGreaterThan(8);
-        expect(letra * 0.705).toBeLessThan(lado);
+        const lado = ladoBloque(numero, escala) * escala - 2;
+        expect(cabeNumero(numero, letra, lado, lado)).toBe(true);
       }
     }
   });
 
-  it('un bloque se lee mucho mejor que una casilla', () => {
-    expect(tamanoLetra(6, 3 * LEJOS, 3 * LEJOS)).toBeGreaterThan(15);
-    expect(tamanoLetra(24, 3 * LEJOS, 3 * LEJOS)).toBeGreaterThan(12.5);
+  it('un trozo de una casilla, de lejos, se queda sin numero en vez de achicarlo', () => {
+    const letra = letraDelDibujo(LEJOS);
+    expect(cabeNumero(6, letra, LEJOS, LEJOS)).toBe(false);
+    expect(cabeNumero(6, letra, 3 * LEJOS, LEJOS)).toBe(false);
+    expect(cabeNumero(6, letra, 2 * LEJOS, 2 * LEJOS)).toBe(true);
+    // Una cifra en una tira angosta no cabe sin estrecharse: se queda sin numero.
+    expect(cabeNumero(6, letra, letra * 0.6 - 1, 2 * LEJOS)).toBe(false);
+    expect(cabeNumero(6, letra, letra * 0.6, 2 * LEJOS)).toBe(true);
   });
+});
+
+describe('color del numero', () => {
+  const tono = (hex: string) => parseInt(hex.slice(1, 3), 16);
+
+  it.each(['#9e9e9e', '#c9c9c9', '#f4f4f4'])(
+    'sobre %s: mas oscuro que su gris y se lee',
+    (gris) => {
+      const normal = colorNumero(gris);
+      const elegido = colorNumero(gris, true);
+      expect(normal).toMatch(/^#(..)\1\1$/);
+      expect(tono(normal)).toBeLessThan(tono(gris));
+      expect(contraste(gris, normal)).toBeGreaterThanOrEqual(3);
+      // Un par de tonos, no negro: se nota cuando esta elegido.
+      expect(contraste(gris, normal)).toBeLessThan(4.5);
+      expect(tono(elegido)).toBeLessThan(tono(normal));
+      expect(contraste(gris, elegido)).toBeGreaterThanOrEqual(5);
+    },
+  );
 });
 
 describe('grises sin pintar', () => {
@@ -106,9 +163,7 @@ describe('grises sin pintar', () => {
     expect(grises).toHaveLength(paleta.length);
     for (const gris of grises) {
       expect(gris).toMatch(/^#(..)\1\1$/);
-      for (const { id } of TEMAS) {
-        expect(contraste(gris, textoDeTema(id))).toBeGreaterThanOrEqual(4.5);
-      }
+      expect(contraste(gris, colorNumero(gris))).toBeGreaterThanOrEqual(3);
     }
     const tonos = grises.map((gris) => parseInt(gris.slice(1, 3), 16)).sort((a, b) => a - b);
     for (let i = 1; i < tonos.length; i++) {

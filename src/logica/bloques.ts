@@ -11,7 +11,7 @@ export interface Bloque {
 
 /** Lado que busca un bloque cuando las casillas son muy pequenas para leer su numero. */
 const LADO_BLOQUE_PX = 20;
-/** Por debajo de esta letra, el numero deja de tener aire y llena su bloque. */
+/** Por debajo de esta letra el numero ya no se lee bien. */
 const LETRA_COMODA_PX = 13;
 /** Medidas de las cifras de Nunito, en em. */
 export const ALTO_CIFRA = 0.705;
@@ -19,6 +19,8 @@ const ANCHO_CIFRA = 0.6;
 /** Dos cifras se pueden estrechar hasta aqui: se leen mejor altas que diminutas. */
 const ESTRECHO = 0.65;
 const OCUPACION = 0.9;
+/** Parte del ancho de su sitio que puede ocupar el numero. */
+const ANCHO_UTIL = 0.86;
 
 /** Casillas por lado de un bloque; 1 = un numero en cada casilla. */
 export function ladoBloque(numero: number, escala: number): number {
@@ -30,10 +32,33 @@ function letraMaxima(numero: number, ancho: number, alto: number): number {
   return OCUPACION * Math.min(alto / ALTO_CIFRA, ancho / anchoTexto);
 }
 
-/** Tamano de letra para un bloque de estas medidas, en pixeles. */
-export function tamanoLetra(numero: number, ancho: number, alto: number): number {
-  const comoda = Math.min(ancho, alto) * (numero < 10 ? 0.68 : 0.58);
-  return Math.min(Math.max(comoda, LETRA_COMODA_PX), letraMaxima(numero, ancho, alto));
+/**
+ * Tamano de letra, en pixeles, de todos los numeros del dibujo a esta escala: el mismo en
+ * cada bloque y cada trozo, con una o dos cifras. Sale del bloque mas pequeno de numeros
+ * de una cifra; las de dos cifras se estrechan con `anchoNumero`.
+ */
+export function letraDelDibujo(escala: number): number {
+  const lado = ladoBloque(1, escala) * escala;
+  const comoda = Math.max(lado * 0.68, LETRA_COMODA_PX);
+  return Math.min(comoda, letraMaxima(1, lado, lado));
+}
+
+/**
+ * Si el numero, con la letra del dibujo y estrechado al maximo, cabe en un sitio de estas
+ * medidas. Un trozo que queda mas pequeno al pintar alrededor se queda sin numero: asi no
+ * cambia de tamano ni sale cortado; al ampliar vuelve a aparecer.
+ */
+export function cabeNumero(numero: number, letra: number, ancho: number, alto: number): boolean {
+  // Una cifra nunca se estrecha: se veria mas chica que las demas.
+  const estrecho = letra * ANCHO_CIFRA * (numero < 10 ? 1 : 2 * ESTRECHO);
+  return alto >= letra * ALTO_CIFRA && ancho >= estrecho;
+}
+
+/** Ancho maximo del numero en un sitio de este ancho: estrecha las dos cifras que no caben. */
+export function anchoNumero(numero: number, letra: number, anchoSitio: number): number {
+  const natural = letra * ANCHO_CIFRA * String(numero).length;
+  if (numero < 10) return natural;
+  return Math.min(natural, Math.max(anchoSitio * ANCHO_UTIL, natural * ESTRECHO));
 }
 
 /** Formas de hasta `lado` x `lado`, primero las que dejan escribir mas grande. */
