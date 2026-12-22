@@ -1,5 +1,10 @@
 import { ALTO_CIFRA, anchoNumero, huecoDeCasilla, letraDeCasilla } from '../logica/bloques';
-import { canales, colorNumero, grisesDePaleta, LINEA_CUADRICULA } from '../logica/colores';
+import {
+  canales,
+  coloresDeCasillas,
+  LINEA_CUADRICULA,
+  type ColoresDeCasillas,
+} from '../logica/colores';
 import type { EstadoPintura } from '../logica/pintar';
 import { ajustarVista, type Tamano, type Vista } from '../logica/vista';
 import { colorTema } from './tema';
@@ -24,10 +29,8 @@ export class Lienzo {
 
   private readonly ctx: CanvasRenderingContext2D;
   private readonly colorBrillo = canales(colorTema('--brillo')).join(', ');
-  private readonly grises: string[];
-  /** Color de cada numero, normal y cuando su color esta elegido. */
-  private readonly numeros: string[];
-  private readonly numerosElegidos: string[];
+  /** Colores de cada numero con el color elegido de ahora. */
+  private colores: ColoresDeCasillas;
   private densidad = 1;
   /** Letra y grosor de la cuadricula del cuadro que se esta dibujando, en pixeles reales. */
   private letra = 0;
@@ -42,9 +45,7 @@ export class Lienzo {
     const ctx = this.elemento.getContext('2d');
     if (!ctx) throw new Error('Este navegador no permite dibujar en canvas');
     this.ctx = ctx;
-    this.grises = grisesDePaleta(estado.dibujo.paleta);
-    this.numeros = this.grises.map((gris) => colorNumero(gris));
-    this.numerosElegidos = this.grises.map((gris) => colorNumero(gris, true));
+    this.colores = coloresDeCasillas(estado.dibujo.paleta, null);
     this.elemento.className = 'lienzo';
     this.elemento.setAttribute('role', 'img');
     this.elemento.setAttribute('aria-label', estado.dibujo.titulo);
@@ -83,10 +84,20 @@ export class Lienzo {
     this.brillantes = indices;
   }
 
-  /** El numero del color elegido se oscurece en todo el dibujo. */
+  /**
+   * Foco en el color elegido: sus casillas sin pintar quedan en gris con el numero negro y las
+   * de los demas colores se apagan hacia el blanco. Con null todo vuelve a como estaba.
+   */
   elegir(numero: number | null): void {
     const antes = this.elegido;
+    if (numero === antes) return;
     this.elegido = numero;
+    this.colores = coloresDeCasillas(this.estado.dibujo.paleta, numero);
+    // Entre dos colores lo demas sigue igual de apagado: solo cambian las casillas de ambos.
+    if (antes === null || numero === null) {
+      this.redibujar();
+      return;
+    }
     const { numeros } = this.estado;
     for (let i = 0; i < numeros.length; i++) {
       if (numeros[i] === antes || numeros[i] === numero) this.sucios.add(i);
@@ -130,21 +141,76 @@ export class Lienzo {
     if (!sinMovimiento.matches) this.pedirCuadro();
   }
 
-  /** Solo las casillas que se ven: de cerca, un dibujo grande queda casi todo fuera. */
+  /**
+   * Solo las casillas que se ven: de cerca, un dibujo grande queda casi todo fuera. Se dibujan
+   * agrupadas por color (toda la cuadricula, luego cada fondo, luego cada numero): un dibujo de
+   * 64x64 entero se redibuja en un solo cuadro al elegir un color o al ampliar.
+   */
   private dibujarVisibles(): void {
-    const { vista, area, estado } = this;
-    const { ancho, alto } = estado.dibujo;
+    const { ctx, vista, area, estado, colores, linea, letra } = this;
+    const { ancho, alto, paleta } = estado.dibujo;
     const limite = (inicio: number, largo: number, total: number) => ({
       desde: Math.max(0, Math.floor(-inicio / vista.escala)),
       hasta: Math.min(total, Math.ceil((largo - inicio) / vista.escala)),
     });
     const columnas = limite(vista.x, area.ancho, ancho);
     const filas = limite(vista.y, area.alto, alto);
+    // Bordes de columnas y filas, una sola vez: miden igual que medir().
+    const bordes = (inicio: number, { desde, hasta }: { desde: number; hasta: number }) =>
+      Array.from({ length: hasta - desde + 1 }, (_, k) =>
+        Math.round((inicio + (desde + k) * vista.escala) * this.densidad),
+      );
+    const xs = bordes(vista.x, columnas);
+    const ys = bordes(vista.y, filas);
+    const cuadricula = new Path2D();
+    const sinPintar = paleta.map(() => new Path2D());
+    const pintadas = paleta.map(() => new Path2D());
+    /** Centro y linea base de cada numero que falta pintar, por color. */
+    const cifras = paleta.map((): number[] => []);
     for (let fila = filas.desde; fila < filas.hasta; fila++) {
-      for (let columna = columnas.desde; columna < columnas.hasta; columna++) {
-        this.dibujarCasilla(fila * ancho + columna, 0);
+      const [y0, y1] = [ys[fila - filas.desde]!, ys[fila - filas.desde + 1]!];
+      const base = (y0 + y1 + letra * ALTO_CIFRA) / 2;
+      // La cuadricula va por tramos de casillas seguidas: menos rectangulos que dibujar.
+      let tramo = -1;
+      for (let columna = columnas.desde; columna <= columnas.hasta; columna++) {
+        const numero = columna < columnas.hasta ? estado.numeros[fila * ancho + columna]! : 0;
+        const x0 = xs[columna - columnas.desde]!;
+        if (numero === 0) {
+          if (tramo >= 0) cuadricula.rect(tramo, y0, x0 - tramo, y1 - y0);
+          tramo = -1;
+          continue;
+        }
+        if (tramo < 0) tramo = x0;
+        const x1 = xs[columna - columnas.desde + 1]!;
+        const pintada = estado.pintadas[fila * ancho + columna] !== 0;
+        const fondo = (pintada ? pintadas : sinPintar)[numero - 1]!;
+        fondo.rect(x0 + linea, y0 + linea, x1 - x0 - 2 * linea, y1 - y0 - 2 * linea);
+        if (!pintada) cifras[numero - 1]!.push((x0 + x1) / 2, base);
       }
     }
+
+    ctx.fillStyle = LINEA_CUADRICULA;
+    ctx.fill(cuadricula);
+    paleta.forEach((_, i) => {
+      ctx.fillStyle = colores.sinPintar[i]!;
+      ctx.fill(sinPintar[i]!);
+      ctx.fillStyle = colores.pintadas[i]!;
+      ctx.fill(pintadas[i]!);
+    });
+    const hueco = huecoDeCasilla(vista.escala) * this.densidad;
+    cifras.forEach((puntos, i) => {
+      const texto = String(i + 1);
+      const anchoMaximo = anchoNumero(i + 1, letra, hueco);
+      ctx.fillStyle = colores.numeros[i]!;
+      // Pedir un ancho maximo cuesta aunque el numero ya quepa: solo si hace falta encogerlo.
+      if (ctx.measureText(texto).width <= anchoMaximo) {
+        for (let k = 0; k < puntos.length; k += 2) ctx.fillText(texto, puntos[k]!, puntos[k + 1]!);
+      } else {
+        for (let k = 0; k < puntos.length; k += 2) {
+          ctx.fillText(texto, puntos[k]!, puntos[k + 1]!, anchoMaximo);
+        }
+      }
+    });
   }
 
   /**
@@ -168,7 +234,8 @@ export class Lienzo {
       x1 - x0 - 2 * linea,
       y1 - y0 - 2 * linea,
     ];
-    ctx.fillStyle = (pintada ? estado.dibujo.paleta : this.grises)[numero - 1]!;
+    const { colores } = this;
+    ctx.fillStyle = (pintada ? colores.pintadas : colores.sinPintar)[numero - 1]!;
     ctx.fillRect(ix, iy, iancho, ialto);
     if (brillo > 0) {
       ctx.fillStyle = `rgba(${this.colorBrillo}, ${brillo})`;
@@ -177,7 +244,7 @@ export class Lienzo {
     if (pintada) return;
 
     const { letra } = this;
-    ctx.fillStyle = (numero === this.elegido ? this.numerosElegidos : this.numeros)[numero - 1]!;
+    ctx.fillStyle = colores.numeros[numero - 1]!;
     const base = (y0 + y1 + letra * ALTO_CIFRA) / 2;
     const hueco = huecoDeCasilla(this.vista.escala) * this.densidad;
     ctx.fillText(String(numero), (x0 + x1) / 2, base, anchoNumero(numero, letra, hueco));

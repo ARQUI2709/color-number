@@ -1,4 +1,4 @@
-import { COLORES_POR_NIVEL, leerDibujo, type Dibujo } from './dibujo';
+import { leerDibujo, type Dibujo } from './dibujo';
 import { caracterANumero } from './numeros';
 import { aFilas, numerar, vecinos, zonaDesde, type Rejilla } from './rejilla';
 
@@ -21,12 +21,8 @@ function repintar(dibujo: Dibujo, rejilla: Rejilla, zona: number[], numero: numb
   const numeros = rejilla.numeros.slice();
   for (const indice of zona) numeros[indice] = numero;
   const final = numerar({ ...rejilla, numeros }, dibujo.paleta);
-  const { minimo } = COLORES_POR_NIVEL[dibujo.dificultad];
-  const quedan = final.paleta.length;
-  if (quedan < minimo) {
-    throw new Error(
-      `No se puede: quedarían ${quedan} colores y este nivel necesita al menos ${minimo}.`,
-    );
+  if (final.paleta.length === 0) {
+    throw new Error('No se puede: el dibujo se quedaría sin colores.');
   }
   return leerDibujo({
     ...dibujo,

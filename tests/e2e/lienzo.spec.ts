@@ -45,8 +45,8 @@ test('al pintar no quedan restos de los numeros', async ({ page }) => {
   const pintado = await contenido();
   expect(pintado === inicial).toBe(false);
 
-  // Al reabrir se dibuja todo desde cero: debe quedar identico. El numero elegido va mas
-  // oscuro, asi que se vuelve a elegir el mismo.
+  // Al reabrir se dibuja todo desde cero: debe quedar identico. Con un color elegido lo demas
+  // se apaga, asi que se vuelve a elegir el mismo.
   await page.getByLabel('Volver').tap();
   await abrir();
   await page.locator('[data-numero="20"]').tap();

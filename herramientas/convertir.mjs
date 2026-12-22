@@ -14,7 +14,8 @@ Uso: node herramientas/convertir.mjs <archivo.png | carpeta>... [opciones]
   --salida <carpeta>            Dónde guardar (revision/, que no se publica)
   --tema <texto>                Tema de los dibujos (varios)
   --autor, --licencia, --url    Crédito de las imágenes
-  --conservar-fondo             No quitar el fondo`;
+  --conservar-fondo             No quitar el fondo
+  --quitar-fondo                Quitarlo también en fotos (sin estas dos, se quita salvo en fotos)`;
 
 const raiz = fileURLToPath(new URL('..', import.meta.url));
 
@@ -58,6 +59,7 @@ async function principal() {
       licencia: { type: 'string', default: 'sin registrar' },
       url: { type: 'string', default: '' },
       'conservar-fondo': { type: 'boolean', default: false },
+      'quitar-fondo': { type: 'boolean', default: false },
       ayuda: { type: 'boolean', default: false },
     },
   });
@@ -94,7 +96,7 @@ async function principal() {
         tema: values.tema,
         dificultad: values.nivel,
         credito: { autor: values.autor, licencia: values.licencia, url: values.url },
-        quitarFondo: !values['conservar-fondo'],
+        quitarFondo: values['conservar-fondo'] ? false : values['quitar-fondo'] || undefined,
       });
       writeFileSync(join(salida, `${id}.json`), `${JSON.stringify(dibujo, null, 2)}\n`);
       resultados.push({ nombre, original, dibujo, avisos });

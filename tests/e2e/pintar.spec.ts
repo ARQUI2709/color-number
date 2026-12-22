@@ -168,6 +168,66 @@ test('al completar un numero, los botones se acomodan solo al levantar el dedo',
   expect(await page.locator('.lienzo').boundingBox()).toEqual(lienzo);
 });
 
+/** Fondo de cada casilla (suma de canales), leido en el canvas cerca de su esquina. */
+async function fondos(page: Page): Promise<number[]> {
+  const lienzo = page.locator('.lienzo');
+  const { ancho, alto, densidad } = await lienzo.evaluate((c: HTMLCanvasElement) => ({
+    ancho: c.clientWidth,
+    alto: c.clientHeight,
+    densidad: c.width / c.clientWidth,
+  }));
+  const vista = ajustarVista({ ancho, alto }, dibujo);
+  const punto = (desde: number, posicion: number) =>
+    Math.round((desde + (posicion + 0.2) * vista.escala) * densidad);
+  const puntos = Array.from(numeros, (_, i) => [
+    punto(vista.x, i % dibujo.ancho),
+    punto(vista.y, Math.floor(i / dibujo.ancho)),
+  ]);
+  return lienzo.evaluate((elemento, puntos: number[][]): number[] => {
+    const c = elemento as HTMLCanvasElement;
+    const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+    return puntos.map(([x, y]) => {
+      const i = (y! * c.width + x!) * 4;
+      return data[i]! + data[i + 1]! + data[i + 2]!;
+    });
+  }, puntos);
+}
+
+test('al elegir un color lo demas se apaga y al completarlo todo vuelve a la normalidad', async ({
+  page,
+}) => {
+  await abrirDino(page);
+  await page.evaluate(() => document.fonts.ready);
+  const inicial = await fondos(page);
+
+  await boton(page, 3).tap();
+  await expect
+    .poll(async () => {
+      const elegido = await fondos(page);
+      return numeros.every((numero, i) =>
+        numero === 0
+          ? elegido[i] === 0
+          : numero === 3
+            ? elegido[i]! <= inicial[i]!
+            : elegido[i]! > inicial[i]!,
+      );
+    })
+    .toBe(true);
+
+  // El ojo es una sola casilla: al pintarlo se completa el 3 y se deja de elegir.
+  const ojo = numeros.indexOf(3);
+  const punto = await casilla(page, ojo % dibujo.ancho, Math.floor(ojo / dibujo.ancho));
+  await arrastrar(punto, { x: punto.x + 1, y: punto.y });
+  await expect(page.locator('[aria-pressed="true"]')).toHaveCount(0);
+  const terminado = inicial.map((fondo, i) => (i === ojo ? 0x26 + 0x32 + 0x38 : fondo));
+  await expect.poll(() => fondos(page)).toEqual(terminado);
+
+  // Igual que al abrirlo de nuevo, sin ningun color elegido.
+  await page.getByLabel('Volver').tap();
+  await page.getByRole('button', { name: dibujo.titulo }).tap();
+  await expect.poll(() => fondos(page)).toEqual(terminado);
+});
+
 test('un dedo no mueve la pantalla y dos dedos amplian sin pintar', async ({ page }) => {
   await abrirDino(page);
   await boton(page, 1).tap();

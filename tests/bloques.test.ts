@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ALTO_CIFRA, anchoNumero, huecoDeCasilla, letraDeCasilla } from '../src/logica/bloques';
-import { colorNumero, contraste, grisesDePaleta } from '../src/logica/colores';
+import {
+  apagar,
+  colorNumero,
+  coloresDeCasillas,
+  contraste,
+  fondoEnFoco,
+  grisesDePaleta,
+} from '../src/logica/colores';
 
 /** Un iPhone con el dibujo de 48 casillas completo. */
 const LEJOS = 358 / 48;
@@ -81,16 +88,87 @@ describe('color del numero', () => {
     'sobre %s: mas oscuro que su gris y se lee',
     (gris) => {
       const normal = colorNumero(gris);
-      const elegido = colorNumero(gris, true);
       expect(normal).toMatch(/^#(..)\1\1$/);
       expect(tono(normal)).toBeLessThan(tono(gris));
       expect(contraste(gris, normal)).toBeGreaterThanOrEqual(3);
       // Un par de tonos, no negro: se nota cuando esta elegido.
       expect(contraste(gris, normal)).toBeLessThan(4.5);
-      expect(tono(elegido)).toBeLessThan(tono(normal));
-      expect(contraste(gris, elegido)).toBeGreaterThanOrEqual(5);
     },
   );
+});
+
+describe('colores con un color elegido', () => {
+  const luz = (hex: string) => contraste(hex, '#000000');
+  /** El dino verde: dos verdes, uno claro, casi negro y naranja. */
+  const paleta = ['#4CAF50', '#C5E1A5', '#263238', '#FF9800', '#2E7D32'];
+  /** Todos los grises posibles, del mas oscuro al mas claro. */
+  const grises = ['#9e9e9e', '#b4b4b4', '#c9c9c9', '#dfdfdf', '#f4f4f4'];
+
+  it('sin color elegido: gris de cada numero, numero algo mas oscuro y su color al pintar', () => {
+    const colores = coloresDeCasillas(paleta, null);
+    const gris = grisesDePaleta(paleta);
+    expect(colores.sinPintar).toEqual(gris);
+    expect(colores.numeros).toEqual(gris.map((g) => colorNumero(g)));
+    expect(colores.pintadas).toEqual(paleta);
+  });
+
+  it.each([1, 2, 3, 4, 5])('con el %i elegido: el suyo destaca y lo demas se apaga', (elegido) => {
+    const normal = coloresDeCasillas(paleta, null);
+    const colores = coloresDeCasillas(paleta, elegido);
+    const i = elegido - 1;
+    // Lo suyo: numero negro sobre su gris (o algo mas oscuro) y su color al pintarlo.
+    expect(colores.numeros[i]).toBe('#000000');
+    expect(luz(colores.sinPintar[i]!)).toBeLessThanOrEqual(luz(normal.sinPintar[i]!));
+    expect(contraste(colores.sinPintar[i]!, '#000000')).toBeGreaterThanOrEqual(5);
+    expect(colores.pintadas[i]).toBe(paleta[i]);
+    paleta.forEach((_, otro) => {
+      if (otro === i) return;
+      // Lo de los demas, mas claro que sin elegir; lo que falta pintar mucho mas que lo pintado.
+      expect(colores.sinPintar[otro]).toBe(apagar(normal.sinPintar[otro]!));
+      expect(colores.numeros[otro]).toBe(apagar(normal.numeros[otro]!));
+      expect(luz(colores.pintadas[otro]!)).toBeGreaterThan(luz(paleta[otro]!));
+      expect(luz(colores.pintadas[otro]!)).toBeLessThan(luz(apagar(paleta[otro]!)));
+      // Las del elegido se distinguen de cualquier apagada.
+      expect(contraste(colores.sinPintar[i]!, colores.sinPintar[otro]!)).toBeGreaterThanOrEqual(
+        1.3,
+      );
+      // El numero apagado aun se adivina sobre su casilla apagada.
+      expect(contraste(colores.sinPintar[otro]!, colores.numeros[otro]!)).toBeGreaterThan(1.2);
+    });
+  });
+
+  it('volver a sin elegir deja todo como al principio', () => {
+    coloresDeCasillas(paleta, 3);
+    expect(coloresDeCasillas(paleta, null)).toEqual(coloresDeCasillas(paleta, null));
+  });
+
+  it.each(grises)('el gris %s del color elegido destaca entre todos los apagados', (gris) => {
+    const foco = fondoEnFoco(gris);
+    expect(foco).toMatch(/^#(..)\1\1$/);
+    expect(luz(foco)).toBeLessThanOrEqual(luz(gris));
+    expect(contraste(foco, '#000000')).toBeGreaterThanOrEqual(5);
+    for (const otro of grises) {
+      expect(luz(apagar(otro))).toBeGreaterThan(luz(otro));
+      expect(contraste(foco, apagar(otro))).toBeGreaterThanOrEqual(1.3);
+    }
+  });
+
+  it.each([
+    ['blanco', ['#FFFFFF', '#FFF8E1', '#212121', '#E53935']],
+    ['crema', ['#FFF8E1', '#5D4037', '#8D6E63', '#E53935']],
+  ])('un color %s elegido tambien destaca', (_, colores) => {
+    const elegido = 1;
+    const resultado = coloresDeCasillas(colores, elegido);
+    const foco = resultado.sinPintar[0]!;
+    // Su gris era de los mas claros: se oscurece hasta separarse de los apagados.
+    expect(luz(foco)).toBeLessThan(luz(grisesDePaleta(colores)[0]!));
+    resultado.sinPintar.slice(1).forEach((apagada) => {
+      expect(contraste(foco, apagada)).toBeGreaterThanOrEqual(1.3);
+    });
+    expect(contraste(foco, resultado.numeros[0]!)).toBeGreaterThanOrEqual(5);
+    // Pintado conserva su color, aunque sea blanco.
+    expect(resultado.pintadas[0]).toBe(colores[0]);
+  });
 });
 
 describe('grises sin pintar', () => {

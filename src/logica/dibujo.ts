@@ -15,8 +15,12 @@ export interface Dibujo {
   credito: { autor: string; licencia: string; url: string };
 }
 
-export const LADO_MAXIMO = 48;
+export const LADO_MAXIMO = 64;
 export const COLORES_MAXIMOS = 24;
+/**
+ * Colores que se buscan en cada nivel. El maximo se cumple siempre; el minimo no: si la imagen
+ * no tiene tantos colores, el dibujo queda con los suyos y no se inventan tonos.
+ */
 export const COLORES_POR_NIVEL: Record<Dificultad, { minimo: number; maximo: number }> = {
   facil: { minimo: 5, maximo: 10 },
   medio: { minimo: 9, maximo: 18 },
@@ -73,10 +77,10 @@ export function leerDibujo(json: unknown): Dibujo {
     paleta.length <= COLORES_MAXIMOS,
     `tiene ${paleta.length} colores y el maximo es ${COLORES_MAXIMOS}`,
   );
-  const { minimo, maximo } = COLORES_POR_NIVEL[dificultad];
+  const { maximo } = COLORES_POR_NIVEL[dificultad];
   exigir(
-    paleta.length >= minimo && paleta.length <= maximo,
-    `el nivel ${dificultad} admite de ${minimo} a ${maximo} colores y tiene ${paleta.length}`,
+    paleta.length >= 1 && paleta.length <= maximo,
+    `el nivel ${dificultad} admite de 1 a ${maximo} colores y tiene ${paleta.length}`,
   );
   for (const color of paleta) {
     exigir(/^#[0-9a-f]{6}$/i.test(color), `color "${color}" sin formato #RRGGBB`);

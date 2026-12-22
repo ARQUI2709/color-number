@@ -34,7 +34,8 @@ interface Ajuste {
   pixeles: PixelesRGBA;
   recorte?: Recorte;
   dificultad: Dificultad;
-  quitarFondo: boolean;
+  /** Sin indicar, lo decide el convertidor: se quita salvo en fotos. */
+  quitarFondo?: boolean;
 }
 
 function crearId(): string {
@@ -57,7 +58,7 @@ export function mostrarCrearDibujo(contenedor: HTMLElement, opciones: OpcionesCr
       try {
         const pixeles = await leerImagen(archivo);
         if (propio !== intento || !pantalla.isConnected) return;
-        ajustar({ id: crearId(), pixeles, dificultad: 'facil', quitarFondo: true });
+        ajustar({ id: crearId(), pixeles, dificultad: 'facil' });
       } catch (error) {
         if (propio === intento) mensaje.decir((error as Error).message);
       }
@@ -160,7 +161,7 @@ export function mostrarCrearDibujo(contenedor: HTMLElement, opciones: OpcionesCr
     const fondo = crear('label', 'opcion', 'Quitar el fondo');
     const casilla = crear('input');
     casilla.type = 'checkbox';
-    casilla.checked = ajuste.quitarFondo;
+    casilla.checked = ajuste.quitarFondo ?? true;
     casilla.addEventListener('change', () => {
       ajuste.quitarFondo = casilla.checked;
       convertir();
@@ -231,6 +232,7 @@ export function mostrarCrearDibujo(contenedor: HTMLElement, opciones: OpcionesCr
       const { ancho, alto, paleta } = resultado.dibujo;
       mensaje.decir(`${ancho} × ${alto} casillas y ${paleta.length} colores.`, 'bien');
       avisos.replaceChildren(...resultado.avisos.map((aviso) => crear('li', '', aviso)));
+      casilla.checked = resultado.fondoQuitado;
       seguir.disabled = false;
     }
 

@@ -30,22 +30,22 @@ describe('dibujos publicados', () => {
 
 describe('leerDibujo', () => {
   it.each([
-    ['facil', 5],
+    ['facil', 1],
+    ['facil', 4],
     ['facil', 10],
+    ['medio', 8],
     ['medio', 9],
     ['medio', 18],
-    ['dificil', 12],
+    ['dificil', 11],
     ['dificil', 24],
   ] as const)('acepta %s con %i colores', (dificultad, cantidad) => {
     expect(leerDibujo(conColores(dificultad, cantidad)).paleta).toHaveLength(cantidad);
   });
 
   it.each([
-    ['facil', 4],
+    ['facil', 0],
     ['facil', 11],
-    ['medio', 8],
     ['medio', 19],
-    ['dificil', 11],
   ] as const)('rechaza %s con %i colores', (dificultad, cantidad) => {
     expect(() => leerDibujo(conColores(dificultad, cantidad))).toThrow('admite de');
   });

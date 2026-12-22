@@ -1,6 +1,6 @@
 # color-number — Plan de desarrollo
 
-> Estado: Nivel 9/11 · niveles 1–3 **aprobados** · hito 1 cerrado · hitos 2 a 6 listos para revisión en el dispositivo · Última actualización: 2026-12-21
+> Estado: Nivel 9/11 · niveles 1–3 **aprobados** · hito 1 cerrado · hitos 2 a 6 listos para revisión en el dispositivo · Última actualización: 2026-12-21 · v0.5.0
 
 Juego de colorear por números en cuadrícula, para que un niño en edad preescolar pinte y **aprenda a reconocer los números**. Un adulto puede convertir cualquier imagen en un dibujo para pintar. Sin publicidad, sin compras, sin cuentas y sin internet después de la primera carga. Código abierto, publicado en GitHub Pages.
 
@@ -264,7 +264,7 @@ Recibe píxeles RGBA y opciones; devuelve un `Dibujo`. No depende del navegador,
 3. **Recortar** márgenes vacíos y ajustar a la cuadrícula sin deformar. Probar varios tamaños y posiciones, con el eje de simetría si lo hay, y elegir la que menos daña la figura.
 4. **Reducir colores** por agrupación en espacio Lab, con semilla fija para que el resultado sea repetible.
 5. **Asignar a cada casilla el color dominante**, no el promedio, que ensucia los bordes. Si la fuente ya es pixel art, leer píxel a píxel. Las líneas finas (contornos, sonrisas) se separan del relleno y se pintan continuas.
-6. **Fusionar** colores que un niño no distinguiría. El máximo es un tope, no una meta: usar solo los colores que aporten detalle, sin bajar del mínimo del nivel. Si faltan, buscar primero más colores reales de la imagen; solo después, agregar franjas de luz y sombra con color vivo.
+6. **Fusionar** colores que un niño no distinguiría. El máximo es un tope, no una meta: usar solo los colores que aporten detalle. El mínimo del nivel es una meta: si faltan, buscar más colores reales de la imagen; si no los hay, el dibujo queda con menos (decisión de David, 2026-12-21: no inventar franjas de luz y sombra).
 7. **Limpiar:** absorber zonas diminutas en la vecina más parecida, salvo las de alto contraste, que suelen ser ojos, narices y brillos.
 8. **Numerar** desde 1, de la mayor a la menor cantidad de casillas.
 9. **Avisar** si quedó con un solo color, casi vacío o con demasiadas zonas, y sugerir otro recorte o tamaño.
@@ -357,8 +357,8 @@ Otros almacenes: `ajustes` (sonido y tema de colores) y `dibujosPropios` (mismo 
 | Tras el zoom no se pinta por accidente | Se levanta uno de los dos dedos | El dedo restante no pinta ni mueve hasta levantarse |
 | Dos dedos no pintan | Entra un segundo dedo a mitad del trazo | Termina el trazo y empieza el zoom |
 | La imagen debe ser legible | Archivo dañado o formato no admitido | Aviso claro al adulto; no se crea nada |
-| Los colores están en el rango del nivel | Fácil: 5 y 10 / 4 y 11 | 5 y 10 se aceptan; 4 y 11 no. Igual en medio (9–18) y difícil (12–24) |
-| La imagen da suficientes colores | No llega al mínimo ni separando tonos | Avisa y sugiere un nivel más fácil u otra imagen |
+| Los colores no pasan del máximo del nivel | Fácil: 1 y 10 / 11 | 1 y 10 se aceptan; 11 no. Igual en medio (hasta 18) y difícil (hasta 24) |
+| La imagen tiene pocos colores | Menos que el mínimo del nivel (5/9/12) | Queda con los colores reales de la imagen, sin inventar tonos ni avisar |
 | La paleta respeta el máximo | 24 colores / 25 colores | 24 se acepta; 25 se rechaza con mensaje claro |
 | La ayuda muestra pendientes del número elegido | Número ya completo | Brilla un botón pendiente |
 | El arrastre pinta lo que cruza | Movimiento rápido entre eventos | Interpolar la línea; no dejar huecos |
@@ -468,3 +468,6 @@ Después del hito 3 conviene probarlo con el niño. Lo que haga ahí pesa más q
 - 2026-12-21 — Tres temas de colores a elegir en la zona de adultos: Cielo, Selva y Arcoíris — David.
 - 2026-12-21 — Números del mismo tamaño en todo el dibujo; gris un poco más oscuro que su casilla y más oscuro al elegir su color; cuadrícula de un solo tono sin contorno entre números — David. Una cifra nunca se estrecha: un trozo donde no cabe queda sin número hasta ampliar — *propuesta*.
 - 2026-12-21 — No pasar el convertidor a Python (servidor o Pyodide): las bibliotecas tal cual dan más casillas sueltas, y Pyodide pesa decenas de MB. Se portan a TypeScript solo las técnicas que mejoran fotos — David pidió validar; la ruta, *propuesta*.
+- 2026-12-21 — Al elegir un color, las casillas de los demás colores y sus números se apagan hacia el blanco; las del color elegido conservan su gris y su número va en negro (variante D, elegida entre cuatro en capturas de iPhone) — David.
+- 2026-12-21 — Difícil: convertidor por regiones (zonas de color parejo antes de la cuadrícula) con contornos oscuros continuos y cuadrícula de lado máximo 64 — David, entre variantes probadas con su imagen. Se porta a TypeScript sin dependencias; Python solo como laboratorio — *propuesta* aprobada.
+- 2026-12-21 — Distancia mínima entre colores de la paleta (ΔE2000) en todos los niveles, para que no haya colores casi iguales — David.

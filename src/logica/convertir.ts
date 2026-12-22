@@ -12,8 +12,16 @@ import {
 import { igualarMitades, leerCasillas, pintarTrazos, rescatarDetalles } from './muestrear';
 import { detectarTrama } from './pixelArt';
 import { aFilas, buscarZonas, numerar, type Rejilla } from './rejilla';
-import { fusionarColores, limpiarZonas } from './simplificar';
-import { separarTonos } from './sombrear';
+import { convertirPorRegiones } from './regiones';
+import {
+  buscarDetallesFoto,
+  DISTANCIA_MINIMA,
+  fusionarColores,
+  limpiarZonas,
+  separarColores,
+  suavizarMayoria,
+} from './simplificar';
+import { medirBorde, medirLisos, reducir, suavizarFoto } from './suavizar';
 import { separarTrazos } from './trazos';
 
 export interface PixelesRGBA {
@@ -35,7 +43,7 @@ export interface OpcionesConversion {
   tema: string;
   dificultad: Dificultad;
   credito: Dibujo['credito'];
-  /** Por defecto true. */
+  /** Sin indicar, se quita salvo en fotos: ahi casi nunca es liso y la figura sale a pedazos. */
   quitarFondo?: boolean;
   /** En pixeles de la imagen; por defecto, completa. */
   recorte?: Recorte;
@@ -45,12 +53,14 @@ export interface Conversion {
   dibujo: Dibujo;
   /** Consejos para el adulto, en espanol y listos para mostrar. */
   avisos: string[];
+  /** Si se intento quitar el fondo, pedido o decidido solo. */
+  fondoQuitado: boolean;
 }
 
 export const LADOS_POR_NIVEL: Record<Dificultad, { minimo: number; maximo: number }> = {
   facil: { minimo: 8, maximo: 16 },
   medio: { minimo: 17, maximo: 24 },
-  dificil: { minimo: 25, maximo: 48 },
+  dificil: { minimo: 25, maximo: 64 },
 };
 
 /** Zonas de hasta este tamano se absorben en la vecina. */
@@ -62,12 +72,34 @@ const CONTORNO_GRUESO = 0.6;
 const GROSOR_MAXIMO = 1.2;
 /** Un contorno no pasa de esta parte de la figura; algo mas grueso es una parte rellena. */
 const GROSOR_CONTORNO = 0.036;
-const NOMBRE_NIVEL: Record<Dificultad, string> = {
-  facil: 'fácil',
-  medio: 'medio',
-  dificil: 'difícil',
-};
 const LADO_IMAGEN = 1024;
+/**
+ * Fotos. La parte lisa se mide siempre a 256 pixeles para no depender del tamano. Con imagenes
+ * de prueba (4 fotos de muestra y 5 dibujos generados por codigo, tambien en JPEG de calidad 60
+ * y 85, al doble y a la mitad), los dibujos dan de 0.86 a 0.96, un mosaico de cuadros 0.99, y
+ * las fotos de 0.29 a 0.71 (un cohete con mucho cielo es la mas lisa). Un dibujo con textura
+ * (acuarela) puede pasar por foto; el pixel art se reconoce antes y nunca lo es.
+ * Ademas, una imagen con el borde de un solo color o transparente (icono, recorte, foto de
+ * estudio) no se trata como foto: su fondo se quita bien. En las fotos de prueba el color mas repetido del borde ocupa de
+ * 0.19 a 0.46 de este; en dibujos e iconos con fondo, 1.
+ */
+const LADO_MEDIDA = 256;
+const LISOS_FOTO = 0.8;
+const BORDE_FOTO = 0.6;
+/** Una foto se trabaja mas chica: el suavizado debe tardar menos de un segundo en un telefono. */
+const LADO_FOTO = 256;
+/** Suavizado de fotos: radio en pixeles a LADO_FOTO y diferencia RGB que aun cuenta. */
+const RADIO_SUAVIZADO = 5;
+const RANGO_SUAVIZADO = 22;
+/** En fotos la textura deja muchas motas: se absorben zonas mas grandes en todos los niveles. */
+const ZONA_DIMINUTA_FOTO = 2;
+/** Una mota de foto se conserva (brillo de un ojo) solo si contrasta mucho con lo de alrededor. */
+const CONTRASTE_FOTO = 55;
+/**
+ * Dificil se convierte por regiones (ver regiones.ts) a este tamano: unos 10 pixeles por
+ * casilla con 64 casillas. Con el promedio de los pixeles, para que las zonas salgan limpias.
+ */
+const LADO_REGIONES = 640;
 const RELLENO_MINIMO = 0.2;
 const ZONAS_POR_CASILLA = 0.25;
 
@@ -131,18 +163,23 @@ function leerPixelArt(
   const { minimo, maximo } = COLORES_POR_NIVEL[dificultad];
   const leida = leerCasillas(etiquetas, anchoImagen, cuadricula, colores.length);
   fusionarColores(leida, colores, minimo, maximo);
+  separarColores(leida, colores, DISTANCIA_MINIMA[dificultad], minimo);
   limpiarZonas(leida, colores, ZONA_DIMINUTA[dificultad], new Set(), true);
   return encuadrar(leida, LADOS_POR_NIVEL[dificultad].minimo);
 }
 
-/** Versiones del dibujo, de mejor a peor: la siguiente sirve si faltan colores en la anterior. */
-function* leerIlustracion(
+/**
+ * Si faltan colores para el nivel, se buscan los que la imagen si tiene y se habian dejado por
+ * fuera. Nunca se inventan: si la imagen no da mas, el dibujo queda con menos.
+ */
+function leerIlustracion(
   etiquetas: Uint8Array,
   anchoImagen: number,
   limites: Caja,
   colores: readonly Color[],
   dificultad: Dificultad,
-): Generator<Rejilla> {
+  foto: boolean,
+): Rejilla {
   const { minimo, maximo } = COLORES_POR_NIVEL[dificultad];
   const lados = LADOS_POR_NIVEL[dificultad];
   const largo = Math.max(limites.x1 - limites.x0, limites.y1 - limites.y0);
@@ -189,36 +226,67 @@ function* leerIlustracion(
     for (const casilla of lineas) protegidas.add(casilla);
     if (eje !== null) igualarMitades(leida, etiquetas, anchoImagen, cuadricula, protegidas, eje);
     fusionarColores(leida, colores, minimo, maximo);
-    limpiarZonas(leida, colores, ZONA_DIMINUTA[dificultad], protegidas, false);
+    if (foto) {
+      // En fotos casi todo parece detalle o trazo: protegerlo dejaria las motas de la textura.
+      // Solo se protegen los colores escasos y bien distintos (ojos, nariz). Se limpia antes de
+      // separar los colores: con solo dos o tres colores grandes alrededor, la mayoria se lleva
+      // los detalles chicos aunque sean de otro color.
+      const detalles = buscarDetallesFoto(leida, colores, DISTANCIA_MINIMA[dificultad]);
+      suavizarMayoria(leida, colores, detalles);
+      limpiarZonas(leida, colores, ZONA_DIMINUTA_FOTO, detalles, false, CONTRASTE_FOTO);
+      separarColores(leida, colores, DISTANCIA_MINIMA[dificultad], minimo);
+    } else {
+      separarColores(leida, colores, DISTANCIA_MINIMA[dificultad], minimo);
+      limpiarZonas(leida, colores, ZONA_DIMINUTA[dificultad], protegidas, false);
+    }
     const dibujo = encuadrar(leida, lados.minimo);
     return Math.max(dibujo.ancho, dibujo.alto) > lados.maximo
       ? dibujar(soloImportantes, grosorMinimo, true)
       : dibujo;
   };
   const rejilla = dibujar(true, GROSOR_MINIMO[dificultad]);
-  if (contarColores(rejilla) >= minimo) return yield rejilla;
-  // Antes de inventar tonos se buscan los que la imagen si tiene y se habian dejado por fuera.
+  if (contarColores(rejilla) >= minimo) return rejilla;
   const conMas = dibujar(false, GROSOR_MINIMO[dificultad]);
-  const mejor = contarColores(conMas) > contarColores(rejilla) ? conMas : rejilla;
-  yield mejor;
-  yield dibujar(false, 0);
+  return contarColores(conMas) > contarColores(rejilla) ? conMas : rejilla;
+}
+
+/** Una foto casi no tiene partes de un solo color; un dibujo, casi todo. */
+function esFoto(imagen: PixelesRGBA): boolean {
+  const chica = reducir(imagen, LADO_MEDIDA, false);
+  return medirLisos(chica, buscarOpacos(chica)) < LISOS_FOTO && medirBorde(chica) < BORDE_FOTO;
 }
 
 /** Lanza un error con mensaje claro para el adulto si no sale un dibujo valido. */
 export function convertirImagen(pixeles: PixelesRGBA, opciones: OpcionesConversion): Conversion {
   const { dificultad } = opciones;
-  const { minimo } = COLORES_POR_NIVEL[dificultad];
   const lados = LADOS_POR_NIVEL[dificultad];
   const avisos: string[] = [];
 
-  const imagen = preparar(pixeles, opciones.recorte);
-  const figura = buscarOpacos(imagen);
+  let imagen = preparar(pixeles, opciones.recorte);
+  let figura = buscarOpacos(imagen);
   if (!figura.includes(1)) {
     throw new Error('La imagen es transparente por completo. Prueba con otra.');
   }
-  if (opciones.quitarFondo !== false && !quitarFondo(imagen, figura)) {
+  // Antes de quitar el fondo, que no cambia la imagen: el pixel art nunca es foto.
+  const trama = detectarTrama(imagen);
+  const foto = !trama && esFoto(imagen);
+  const porRegiones = dificultad === 'dificil' && !trama;
+  if (porRegiones) {
+    imagen = reducir(imagen, LADO_REGIONES, true);
+    figura = buscarOpacos(imagen);
+  } else if (foto) {
+    imagen = suavizarFoto(reducir(imagen, LADO_FOTO, true), RADIO_SUAVIZADO, RANGO_SUAVIZADO);
+    figura = buscarOpacos(imagen);
+  }
+  const fondoQuitado = opciones.quitarFondo ?? !foto;
+  if (fondoQuitado && !quitarFondo(imagen, figura)) {
     avisos.push(
       'El fondo no es liso y no se pudo quitar. Recorta más cerca de la figura o usa una imagen con fondo blanco.',
+    );
+  }
+  if (foto && opciones.quitarFondo === undefined) {
+    avisos.push(
+      'Parece una foto: se conservó el fondo. Recorta cerca de la figura o marca «Quitar el fondo».',
     );
   }
   const limites = buscarLimites(figura, imagen.ancho, imagen.alto);
@@ -228,38 +296,31 @@ export function convertirImagen(pixeles: PixelesRGBA, opciones: OpcionesConversi
     );
   }
 
-  const trama = detectarTrama(imagen);
-  const { colores, etiquetas } = agruparColores(imagen, figura, !trama || trama.paso >= 4);
-  const exacta = trama && ajustarATrama(limites, trama, lados);
-  const versiones = exacta
-    ? [leerPixelArt(etiquetas, imagen.ancho, exacta, colores, dificultad)]
-    : leerIlustracion(etiquetas, imagen.ancho, limites, colores, dificultad);
-  let usados = 0;
-  let rejilla: Rejilla = { ancho: 0, alto: 0, numeros: new Uint8Array() };
-  let paleta = null as Color[] | null;
-  const probadas: Rejilla[] = [];
-  const probar = (version: Rejilla, estricto: boolean): boolean => {
-    rejilla = { ...version, numeros: version.numeros.slice() };
-    usados = contarColores(version);
-    paleta = separarTonos(rejilla, colores, minimo, estricto);
-    return paleta !== null;
-  };
-  for (const version of versiones) {
-    probadas.push(version);
-    if (probar(version, true)) break;
-  }
-  if (!paleta) probadas.some((version) => probar(version, false));
-  if (!paleta) {
-    throw new Error(
-      `No hay suficientes colores: el nivel ${NOMBRE_NIVEL[dificultad]} necesita al menos ${minimo}. ` +
-        (dificultad === 'facil'
-          ? 'Prueba con otra imagen o recorta más cerca de la figura.'
-          : 'Prueba un nivel más fácil u otra imagen con más colores.'),
+  let colores: Color[];
+  let rejilla: Rejilla;
+  if (porRegiones) {
+    const { maximo } = COLORES_POR_NIVEL[dificultad];
+    const regiones = convertirPorRegiones(
+      imagen,
+      figura,
+      lados.maximo,
+      maximo,
+      DISTANCIA_MINIMA[dificultad],
     );
+    colores = regiones.colores;
+    rejilla = encuadrar(regiones.rejilla, lados.minimo);
+  } else {
+    const agrupados = agruparColores(imagen, figura, !trama || trama.paso >= 4);
+    const { etiquetas } = agrupados;
+    colores = agrupados.colores;
+    const exacta = trama && ajustarATrama(limites, trama, lados);
+    rejilla = exacta
+      ? leerPixelArt(etiquetas, imagen.ancho, exacta, colores, dificultad)
+      : leerIlustracion(etiquetas, imagen.ancho, limites, colores, dificultad, foto);
   }
-  if (usados === 1) {
-    avisos.push(
-      'La figura tiene un solo color; se le agregaron luces y sombras. Si no te gusta, prueba otro recorte u otra imagen.',
+  if (contarColores(rejilla) === 0) {
+    throw new Error(
+      'No quedó nada para pintar. Recorta más cerca de la figura o prueba sin quitar el fondo.',
     );
   }
   const casillas = rejilla.numeros.reduce((suma, numero) => suma + (numero ? 1 : 0), 0);
@@ -275,7 +336,7 @@ export function convertirImagen(pixeles: PixelesRGBA, opciones: OpcionesConversi
     );
   }
 
-  const final = numerar(rejilla, paleta);
+  const final = numerar(rejilla, colores);
   const dibujo = leerDibujo({
     id: opciones.id,
     version: 1,
@@ -288,5 +349,5 @@ export function convertirImagen(pixeles: PixelesRGBA, opciones: OpcionesConversi
     filas: aFilas(final.rejilla),
     credito: opciones.credito,
   });
-  return { dibujo, avisos };
+  return { dibujo, avisos, fondoQuitado };
 }

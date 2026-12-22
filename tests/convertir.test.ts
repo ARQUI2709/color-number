@@ -111,15 +111,19 @@ describe('las tres imagenes de prueba', () => {
     expect(convertirImagen(imagen, opciones())).toEqual(primera);
   });
 
-  it.each(NIVELES)('la figura plana cumple tamano y colores del nivel %s', (dificultad) => {
-    const { dibujo } = convertirImagen(figura(400, VACIO), opciones({ dificultad }));
-    const lado = Math.max(dibujo.ancho, dibujo.alto);
-    const { minimo, maximo } = COLORES_POR_NIVEL[dificultad];
-    expect(lado).toBeGreaterThanOrEqual(LADOS_POR_NIVEL[dificultad].minimo);
-    expect(lado).toBeLessThanOrEqual(LADOS_POR_NIVEL[dificultad].maximo);
-    expect(dibujo.paleta.length).toBeGreaterThanOrEqual(minimo);
-    expect(dibujo.paleta.length).toBeLessThanOrEqual(maximo);
-  });
+  it.each(NIVELES)(
+    'la figura plana cumple el tamano del nivel %s con sus colores',
+    (dificultad) => {
+      const { dibujo } = convertirImagen(figura(400, VACIO), opciones({ dificultad }));
+      const lado = Math.max(dibujo.ancho, dibujo.alto);
+      expect(lado).toBeGreaterThanOrEqual(LADOS_POR_NIVEL[dificultad].minimo);
+      expect(lado).toBeLessThanOrEqual(LADOS_POR_NIVEL[dificultad].maximo);
+      // Tiene 5 colores: en medio y dificil no llega al minimo y no se inventan tonos.
+      expect([...dibujo.paleta].sort()).toEqual(
+        ['#111111', '#F6E39A', '#5FB84A', '#E8772E', '#6D4C41'].sort(),
+      );
+    },
+  );
 
   it('numera de mayor a menor cantidad de casillas', () => {
     for (const [, imagen] of TRES_IMAGENES) {
@@ -197,6 +201,16 @@ describe('pixel art', () => {
     expect(pintado(convertirImagen(imagen, opciones()))).toEqual(PINTADO_PUNTOS);
   });
 
+  it('en dificil sigue leyendolo punto a punto, sin pasar por las regiones', () => {
+    const { dibujo } = convertirImagen(pixelArt(20, VACIO), opciones({ dificultad: 'dificil' }));
+    const veces = dibujo.ancho / 12;
+    expect(Number.isInteger(veces)).toBe(true);
+    const leido = pintado({ dibujo, avisos: [], fondoQuitado: true });
+    expect(
+      leido.filter((_, y) => y % veces === 0).map((fila) => fila.filter((_, x) => x % veces === 0)),
+    ).toEqual(PINTADO_PUNTOS);
+  });
+
   it('repite puntos enteros si el nivel pide mas casillas', () => {
     const { dibujo } = convertirImagen(pixelArt(20, VACIO), opciones({ dificultad: 'medio' }));
     expect([dibujo.ancho, dibujo.alto]).toEqual([24, 20]);
@@ -223,17 +237,15 @@ describe('colores', () => {
     expect(dibujo.paleta).toHaveLength(5);
   });
 
-  it('un solo color recibe luces y sombras y se avisa', () => {
+  it('un solo color queda de un solo color, sin inventar tonos ni avisar', () => {
     const imagen = crearImagen(300, 300, (x, y) =>
       Math.hypot(x - 150, y - 150) < 120 ? rgba('#5FB84A') : VACIO,
     );
-    const { dibujo, avisos } = convertirImagen(imagen, opciones());
-    expect(dibujo.paleta).toHaveLength(5);
-    expect(dibujo.paleta[0]).toBe('#5FB84A');
-    expect(avisos.join()).toContain('un solo color');
-    expect(() => convertirImagen(imagen, opciones({ dificultad: 'dificil' }))).toThrow(
-      'necesita al menos 12. Prueba un nivel más fácil',
-    );
+    for (const dificultad of NIVELES) {
+      const { dibujo, avisos } = convertirImagen(imagen, opciones({ dificultad }));
+      expect(dibujo.paleta).toEqual(['#5FB84A']);
+      expect(avisos).toEqual([]);
+    }
   });
 
   it('acepta 24 colores y reduce 25 a 24', () => {
@@ -364,15 +376,17 @@ describe('ilustraciones con contorno', () => {
     }
   });
 
-  it('una figura blanca de pocos colores alcanza el nivel dificil', () => {
+  it('una figura blanca de pocos colores queda con los suyos en dificil', () => {
     const blanca = crearImagen(LADO, LADO, (px, py) => {
       const color = muneco(px / LADO, py / LADO);
       if (!color) return VACIO;
       return rgba(color === PIEL || color === '#4A7FD0' ? '#FDFBF9' : color);
     });
     const { dibujo } = convertirImagen(blanca, opciones({ dificultad: 'dificil' }));
-    expect(dibujo.paleta.length).toBeGreaterThanOrEqual(12);
+    expect(dibujo.paleta.length).toBeLessThan(12);
     expect(dibujo.paleta[0]).toMatch(/^#FDFB/);
+    const propios = dibujo.paleta.filter((hex) => !hex.startsWith('#FDFB'));
+    for (const hex of propios) expect(COLORES_MUNECO).toContain(hex);
   });
 });
 
@@ -425,7 +439,8 @@ describe('herramientas/convertir.mjs', () => {
       expect(status).toBe(1);
       expect(existsSync(join(salida, 'a-danada.json'))).toBe(false);
       const dibujo = leerDibujo(leerJson(join(salida, 'b-icono.json')));
-      expect([dibujo.ancho, dibujo.alto]).toEqual([47, 44]);
+      // Dificil usa el lado entero de 64 casillas.
+      expect([dibujo.ancho, dibujo.alto]).toEqual([64, 61]);
       const revision = readFileSync(join(salida, 'revision.html'), 'utf8');
       for (const texto of ['Original', 'Numerado', 'Resultado', 'No se convirtió']) {
         expect(revision).toContain(texto);

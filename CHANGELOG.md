@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.5.0 — 2026-12-21
+
+- Al elegir un color, lo demás se apaga y sus casillas resaltan con el número en negro.
+- Difícil: los dibujos se arman por zonas de color parejo, con contornos continuos y cuadrícula de hasta 64 casillas de lado.
+- La paleta ya no tiene colores casi iguales, en todos los niveles.
+- Las fotos conservan el fondo y salen sin casillas sueltas.
+- Ya no se inventan franjas de luz y sombra: si la imagen tiene pocos colores, el dibujo queda con los suyos.
+
 ## 0.4.2 — 2026-12-21
 
 - Cada casilla lleva su propio número, siempre dentro de ella y del mismo tamaño en todo el dibujo.

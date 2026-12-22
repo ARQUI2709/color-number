@@ -64,14 +64,18 @@ describe('retocar', () => {
     expect(nuevo.paleta).toHaveLength(5);
   });
 
-  it('falla sin modificar el original si faltarian colores para el nivel', () => {
+  it('puede quedar con menos colores que el minimo del nivel', () => {
     const conCinco = borrarZona(dibujo(), 4, 2);
-    const copia = structuredClone(conCinco);
-    for (const retoque of [borrarZona, unirZona]) {
-      expect(() => retoque(conCinco, 5, 3)).toThrow('quedarían 4 colores');
-    }
-    expect(() => cambiarColorZona(conCinco, 5, 3, 1)).toThrow('al menos 5');
-    expect(conCinco).toEqual(copia);
+    expect(borrarZona(conCinco, 5, 3).paleta).toHaveLength(4);
+    expect(unirZona(conCinco, 5, 3).paleta).toHaveLength(4);
+    expect(cambiarColorZona(conCinco, 5, 3, 1).paleta).toHaveLength(4);
+  });
+
+  it('falla sin modificar el original si se quedaria sin colores', () => {
+    const unColor = { ...mini('11', '1.'), paleta: ['#110000'] };
+    const copia = structuredClone(unColor);
+    expect(() => borrarZona(unColor, 0, 0)).toThrow('sin colores');
+    expect(unColor).toEqual(copia);
   });
 
   it('falla con un mensaje claro si no hay zona, vecina o color', () => {
