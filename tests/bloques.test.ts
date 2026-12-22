@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ALTO_CIFRA, anchoNumero, huecoDeCasilla, letraDeCasilla } from '../src/logica/bloques';
 import {
-  apagar,
   colorNumero,
+  colorNumeroApagado,
   coloresDeCasillas,
   contraste,
-  fondoEnFoco,
   grisesDePaleta,
 } from '../src/logica/colores';
 
@@ -98,11 +97,9 @@ describe('color del numero', () => {
 });
 
 describe('colores con un color elegido', () => {
-  const luz = (hex: string) => contraste(hex, '#000000');
+  const tono = (hex: string) => parseInt(hex.slice(1, 3), 16);
   /** El dino verde: dos verdes, uno claro, casi negro y naranja. */
   const paleta = ['#4CAF50', '#C5E1A5', '#263238', '#FF9800', '#2E7D32'];
-  /** Todos los grises posibles, del mas oscuro al mas claro. */
-  const grises = ['#9e9e9e', '#b4b4b4', '#c9c9c9', '#dfdfdf', '#f4f4f4'];
 
   it('sin color elegido: gris de cada numero, numero algo mas oscuro y su color al pintar', () => {
     const colores = coloresDeCasillas(paleta, null);
@@ -112,60 +109,60 @@ describe('colores con un color elegido', () => {
     expect(colores.pintadas).toEqual(paleta);
   });
 
-  it.each([1, 2, 3, 4, 5])('con el %i elegido: el suyo destaca y lo demas se apaga', (elegido) => {
-    const normal = coloresDeCasillas(paleta, null);
-    const colores = coloresDeCasillas(paleta, elegido);
-    const i = elegido - 1;
-    // Lo suyo: numero negro sobre su gris (o algo mas oscuro) y su color al pintarlo.
-    expect(colores.numeros[i]).toBe('#000000');
-    expect(luz(colores.sinPintar[i]!)).toBeLessThanOrEqual(luz(normal.sinPintar[i]!));
-    expect(contraste(colores.sinPintar[i]!, '#000000')).toBeGreaterThanOrEqual(5);
-    expect(colores.pintadas[i]).toBe(paleta[i]);
-    paleta.forEach((_, otro) => {
-      if (otro === i) return;
-      // Lo de los demas, mas claro que sin elegir; lo que falta pintar mucho mas que lo pintado.
-      expect(colores.sinPintar[otro]).toBe(apagar(normal.sinPintar[otro]!));
-      expect(colores.numeros[otro]).toBe(apagar(normal.numeros[otro]!));
-      expect(luz(colores.pintadas[otro]!)).toBeGreaterThan(luz(paleta[otro]!));
-      expect(luz(colores.pintadas[otro]!)).toBeLessThan(luz(apagar(paleta[otro]!)));
-      // Las del elegido se distinguen de cualquier apagada.
-      expect(contraste(colores.sinPintar[i]!, colores.sinPintar[otro]!)).toBeGreaterThanOrEqual(
-        1.3,
-      );
-      // El numero apagado aun se adivina sobre su casilla apagada.
-      expect(contraste(colores.sinPintar[otro]!, colores.numeros[otro]!)).toBeGreaterThan(1.2);
-    });
-  });
+  it.each([1, 2, 3, 4, 5])(
+    'con el %i elegido: su numero en negro, los demas aclarados y los fondos igual',
+    (elegido) => {
+      const normal = coloresDeCasillas(paleta, null);
+      const colores = coloresDeCasillas(paleta, elegido);
+      const i = elegido - 1;
+      expect(colores.sinPintar).toEqual(normal.sinPintar);
+      expect(colores.pintadas).toEqual(normal.pintadas);
+      expect(colores.numeros[i]).toBe('#000000');
+      expect(contraste(colores.sinPintar[i]!, '#000000')).toBeGreaterThanOrEqual(7);
+      paleta.forEach((_, otro) => {
+        if (otro === i) return;
+        const gris = colores.sinPintar[otro]!;
+        const numero = colores.numeros[otro]!;
+        // Mas claro que sin elegir, casi del tono de su casilla, pero aun se adivina.
+        expect(numero).toBe(colorNumeroApagado(gris));
+        expect(tono(numero)).toBeGreaterThan(tono(normal.numeros[otro]!));
+        expect(tono(numero)).toBeLessThan(tono(gris));
+        expect(contraste(gris, numero)).toBeLessThan(1.5);
+        expect(contraste(gris, numero)).toBeGreaterThan(1.2);
+      });
+    },
+  );
 
   it('volver a sin elegir deja todo como al principio', () => {
     coloresDeCasillas(paleta, 3);
     expect(coloresDeCasillas(paleta, null)).toEqual(coloresDeCasillas(paleta, null));
   });
 
-  it.each(grises)('el gris %s del color elegido destaca entre todos los apagados', (gris) => {
-    const foco = fondoEnFoco(gris);
-    expect(foco).toMatch(/^#(..)\1\1$/);
-    expect(luz(foco)).toBeLessThanOrEqual(luz(gris));
-    expect(contraste(foco, '#000000')).toBeGreaterThanOrEqual(5);
-    for (const otro of grises) {
-      expect(luz(apagar(otro))).toBeGreaterThan(luz(otro));
-      expect(contraste(foco, apagar(otro))).toBeGreaterThanOrEqual(1.3);
-    }
-  });
+  it.each(['#9e9e9e', '#c9c9c9', '#f4f4f4'])(
+    'sobre %s el numero de otro color se aclara casi hasta el fondo',
+    (gris) => {
+      const apagado = colorNumeroApagado(gris);
+      expect(apagado).toMatch(/^#(..)\1\1$/);
+      expect(tono(apagado)).toBeGreaterThan(tono(colorNumero(gris)));
+      expect(tono(apagado)).toBeLessThan(tono(gris));
+      expect(contraste(gris, apagado)).toBeLessThan(1.5);
+    },
+  );
 
   it.each([
     ['blanco', ['#FFFFFF', '#FFF8E1', '#212121', '#E53935']],
     ['crema', ['#FFF8E1', '#5D4037', '#8D6E63', '#E53935']],
   ])('un color %s elegido tambien destaca', (_, colores) => {
-    const elegido = 1;
-    const resultado = coloresDeCasillas(colores, elegido);
-    const foco = resultado.sinPintar[0]!;
-    // Su gris era de los mas claros: se oscurece hasta separarse de los apagados.
-    expect(luz(foco)).toBeLessThan(luz(grisesDePaleta(colores)[0]!));
-    resultado.sinPintar.slice(1).forEach((apagada) => {
-      expect(contraste(foco, apagada)).toBeGreaterThanOrEqual(1.3);
+    const resultado = coloresDeCasillas(colores, 1);
+    const fondo = resultado.sinPintar[0]!;
+    // Su gris es de los mas claros y no cambia: el numero negro se lee de sobra.
+    expect(fondo).toBe(grisesDePaleta(colores)[0]);
+    expect(resultado.numeros[0]).toBe('#000000');
+    expect(contraste(fondo, resultado.numeros[0]!)).toBeGreaterThanOrEqual(15);
+    // Los demas numeros quedan muy por debajo del elegido.
+    resultado.sinPintar.slice(1).forEach((gris, k) => {
+      expect(contraste(gris, resultado.numeros[k + 1]!)).toBeLessThan(1.5);
     });
-    expect(contraste(foco, resultado.numeros[0]!)).toBeGreaterThanOrEqual(5);
     // Pintado conserva su color, aunque sea blanco.
     expect(resultado.pintadas[0]).toBe(colores[0]);
   });

@@ -100,3 +100,8 @@ export function llenadoAnillo(avance: number): number {
 export function estaCompleto(estado: EstadoPintura): boolean {
   return contarPendientes(estado).size === 0;
 }
+
+/** Color elegido tras tocar un boton: tocar otra vez el que ya esta elegido lo deja de elegir. */
+export function alternarColor(elegido: number | null, tocado: number): number | null {
+  return tocado === elegido ? null : tocado;
+}

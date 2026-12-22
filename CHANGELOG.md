@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.5.1 — 2026-12-21
+
+- Al elegir un color, sus números van en negro y más gruesos, y los demás se aclaran; los fondos no cambian.
+- Tocar de nuevo el color elegido lo deselecciona.
+
 ## 0.5.0 — 2026-12-21
 
 - Al elegir un color, lo demás se apaga y sus casillas resaltan con el número en negro.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  alternarColor,
   buscarPendientes,
   calcularAvance,
   contarPendientes,
@@ -115,5 +116,20 @@ describe('avance', () => {
     expect(llenadoAnillo(66 / 67)).toBeLessThan(0.95);
     expect(llenadoAnillo(0.5)).toBe(0.5);
     expect(llenadoAnillo(1)).toBe(1);
+  });
+});
+
+describe('alternarColor', () => {
+  it('sin color elegido, tocar un boton lo elige', () => {
+    expect(alternarColor(null, 2)).toBe(2);
+  });
+
+  it('tocar otro boton cambia de color', () => {
+    expect(alternarColor(2, 4)).toBe(4);
+  });
+
+  it('tocar otra vez el elegido lo deja de elegir, y un toque mas lo vuelve a elegir', () => {
+    expect(alternarColor(2, 2)).toBeNull();
+    expect(alternarColor(alternarColor(2, 2), 2)).toBe(2);
   });
 });

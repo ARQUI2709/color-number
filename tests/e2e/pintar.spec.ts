@@ -193,26 +193,22 @@ async function fondos(page: Page): Promise<number[]> {
   }, puntos);
 }
 
-test('al elegir un color lo demas se apaga y al completarlo todo vuelve a la normalidad', async ({
+/** Pixeles del canvas; una captura de pantalla podria variar por otras causas. */
+const contenido = (page: Page) =>
+  page.locator('canvas').evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL());
+
+test('al elegir un color cambian los numeros, no los fondos, y al completarlo todo vuelve', async ({
   page,
 }) => {
   await abrirDino(page);
   await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(300);
   const inicial = await fondos(page);
+  const sinElegir = await contenido(page);
 
   await boton(page, 3).tap();
-  await expect
-    .poll(async () => {
-      const elegido = await fondos(page);
-      return numeros.every((numero, i) =>
-        numero === 0
-          ? elegido[i] === 0
-          : numero === 3
-            ? elegido[i]! <= inicial[i]!
-            : elegido[i]! > inicial[i]!,
-      );
-    })
-    .toBe(true);
+  await expect.poll(() => contenido(page)).not.toBe(sinElegir);
+  expect(await fondos(page)).toEqual(inicial);
 
   // El ojo es una sola casilla: al pintarlo se completa el 3 y se deja de elegir.
   const ojo = numeros.indexOf(3);
@@ -276,10 +272,6 @@ test('se puede arrastrar desde el boton hasta el dibujo', async ({ page }) => {
   await expect(boton(page, 5)).not.toHaveAttribute('aria-label', 'Número 5, faltan 6');
 });
 
-/** Pixeles del canvas; una captura de pantalla podria variar por otras causas. */
-const contenido = (page: Page) =>
-  page.locator('canvas').evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL());
-
 test('la guia aparece a los 6 s sin pintar y la bombilla ayuda', async ({ page }) => {
   await page.clock.install({ time: 0 });
   await abrirDino(page);
@@ -299,4 +291,67 @@ test('la guia aparece a los 6 s sin pintar y la bombilla ayuda', async ({ page }
   await expect(boton(page, 1)).toHaveClass(/brilla/);
   await page.clock.runFor(4000);
   await expect(page.locator('.brilla')).toHaveCount(0);
+});
+
+/** Un trazo por la primera fila donde esta el numero, de punta a punta. */
+async function trazarFila(page: Page, numero: number): Promise<void> {
+  const y = Math.floor(numeros.indexOf(numero) / dibujo.ancho);
+  const fila = [...numeros.slice(y * dibujo.ancho, (y + 1) * dibujo.ancho)];
+  await arrastrar(
+    await casilla(page, fila.indexOf(numero), y),
+    await casilla(page, fila.lastIndexOf(numero), y),
+  );
+}
+
+test('tocar otra vez el color elegido lo deja de elegir y el dedo ya no pinta', async ({
+  page,
+}) => {
+  await abrirDino(page);
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(300);
+  const sinElegir = await contenido(page);
+  const etiqueta = await boton(page, 1).getAttribute('aria-label');
+
+  await boton(page, 1).tap();
+  await expect(boton(page, 1)).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => contenido(page)).not.toBe(sinElegir);
+  await boton(page, 1).tap();
+  await expect(page.locator('[aria-pressed="true"]')).toHaveCount(0);
+  // El dibujo vuelve a verse como sin ningun color elegido.
+  await expect.poll(() => contenido(page)).toBe(sinElegir);
+
+  await trazarFila(page, 1);
+  expect(await boton(page, 1).getAttribute('aria-label')).toBe(etiqueta);
+  expect(await contenido(page)).toBe(sinElegir);
+  // La bombilla, sin color elegido, senala un boton.
+  await page.getByLabel('Ayuda').tap();
+  await expect(page.locator('.numero.brilla')).toHaveCount(1);
+});
+
+test('tras dejar de elegir un color se puede elegir otro y pintar', async ({ page }) => {
+  await abrirDino(page);
+  const etiqueta = await boton(page, 2).getAttribute('aria-label');
+  await boton(page, 1).tap();
+  await boton(page, 1).tap();
+  await expect(page.locator('[aria-pressed="true"]')).toHaveCount(0);
+  await boton(page, 2).tap();
+  await expect(boton(page, 2)).toHaveAttribute('aria-pressed', 'true');
+  await trazarFila(page, 2);
+  await expect(boton(page, 2)).not.toHaveAttribute('aria-label', etiqueta!);
+  // Y el mismo color se puede volver a elegir tras soltarlo.
+  await boton(page, 2).tap();
+  await expect(boton(page, 2)).toHaveAttribute('aria-pressed', 'false');
+  await boton(page, 2).tap();
+  await expect(boton(page, 2)).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('arrastrar desde el color ya elegido hasta el dibujo sigue pintando', async ({ page }) => {
+  await abrirDino(page);
+  await boton(page, 5).tap();
+  const etiqueta = await boton(page, 5).getAttribute('aria-label');
+  const caja = (await boton(page, 5).boundingBox())!;
+  const pie = await casilla(page, 3, 11);
+  await arrastrar({ x: caja.x + caja.width / 2, y: caja.y + caja.height / 2 }, pie);
+  await expect(boton(page, 5)).toHaveAttribute('aria-pressed', 'true');
+  await expect(boton(page, 5)).not.toHaveAttribute('aria-label', etiqueta!);
 });

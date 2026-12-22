@@ -3,6 +3,7 @@ import { recortarSegmento, type Punto } from '../logica/geometria';
 import { Gestos, type Accion } from '../logica/gestos';
 import { buscarObjetivo, DURACION_AYUDA_MS, ESPERA_GUIA_MS } from '../logica/guia';
 import {
+  alternarColor,
   buscarPendientes,
   crearEstado,
   estaCompleto,
@@ -49,6 +50,11 @@ export function mostrarPintar(
   const lienzo = new Lienzo(estado);
   const botones = new Botones(estado);
   let elegido: number | null = null;
+  /**
+   * Dedo que toco el color ya elegido: al levantarlo se deja de elegir. Si antes llega al dibujo
+   * es que arrastraba desde el boton para pintar, y el color sigue elegido.
+   */
+  let soltarCon: number | null = null;
   let esperaGuia = 0;
   let finAyuda = 0;
   let sinGuardar = false;
@@ -110,7 +116,7 @@ export function mostrarPintar(
     finAyuda = window.setTimeout(reiniciarGuia, DURACION_AYUDA_MS);
   }
 
-  function elegir(numero: number): void {
+  function elegir(numero: number | null): void {
     elegido = numero;
     botones.elegir(numero);
     lienzo.elegir(numero);
@@ -122,6 +128,7 @@ export function mostrarPintar(
     // Al ampliar, el dibujo sigue por debajo de los botones: ahi no se pinta.
     const visible = recortarSegmento(desde, hasta, 0, 0, lienzo.area.ancho, lienzo.area.alto);
     if (!visible) return;
+    soltarCon = null;
     const [a, b] = visible.map((punto) => aCasillas(punto, lienzo.vista)) as [Punto, Punto];
     const nuevas = pintarTrazo(estado, a, b, elegido, RADIO_PINCEL_PX / lienzo.vista.escala);
     if (nuevas.length === 0) return;
@@ -185,7 +192,11 @@ export function mostrarPintar(
     if (evento.button !== 0 || tocado.closest('.control')) return;
     pantalla.setPointerCapture(evento.pointerId);
     const boton = tocado.closest<HTMLElement>('[data-numero]');
-    if (boton) elegir(Number(boton.dataset['numero']));
+    if (boton) {
+      const numero = alternarColor(elegido, Number(boton.dataset['numero']));
+      if (numero === null) soltarCon = evento.pointerId;
+      else elegir(numero);
+    }
     ejecutar(gestos.abajo(evento.pointerId, ubicar(evento), tocado === lienzo.elemento));
   });
   pantalla.addEventListener('pointermove', (evento) => {
@@ -195,12 +206,18 @@ export function mostrarPintar(
     }
   });
   for (const tipo of ['pointerup', 'pointercancel'] as const) {
-    pantalla.addEventListener(tipo, (evento) => ejecutar(gestos.arriba(evento.pointerId)));
+    pantalla.addEventListener(tipo, (evento) => {
+      ejecutar(gestos.arriba(evento.pointerId));
+      if (evento.pointerId !== soltarCon) return;
+      soltarCon = null;
+      if (tipo === 'pointerup') elegir(null);
+    });
   }
   // Con teclado no hay puntero: el clic llega con detail 0.
   botones.elemento.addEventListener('click', (evento) => {
     const boton = (evento.target as Element).closest<HTMLElement>('[data-numero]');
-    if (evento.detail === 0 && boton) elegir(Number(boton.dataset['numero']));
+    if (evento.detail === 0 && boton)
+      elegir(alternarColor(elegido, Number(boton.dataset['numero'])));
   });
 
   // Safari en iOS ignora parte de touch-action: aqui se frena el resto.
@@ -221,7 +238,10 @@ export function mostrarPintar(
   contenedor.replaceChildren(pantalla);
   const observador = new ResizeObserver(acomodar);
   observador.observe(pantalla);
-  document.fonts.load(`800 16px ${FUENTE}`, '0123456789').then(
+  // La negrita maxima es para los numeros del color elegido.
+  Promise.all(
+    ['800', '900'].map((peso) => document.fonts.load(`${peso} 16px ${FUENTE}`, '0123456789')),
+  ).then(
     () => lienzo.redibujar(),
     () => undefined, // Sin la fuente se usa la del sistema.
   );

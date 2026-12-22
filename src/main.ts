@@ -1,4 +1,5 @@
 import '@fontsource/nunito/latin-800.css';
+import '@fontsource/nunito/latin-900.css';
 import './interfaz/estilos.css';
 import { leerAjustes } from './datos/ajustes';
 import { listarIncluidos } from './datos/catalogo';

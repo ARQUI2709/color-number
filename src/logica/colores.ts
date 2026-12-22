@@ -57,15 +57,11 @@ export const LINEA_CUADRICULA = '#808080';
 /** Cuanto se oscurece el gris de la casilla para su numero. */
 const TONO_NUMERO = 0.62;
 const CONTRASTE_NUMERO = 3;
-/** Cuanto se acercan al blanco las casillas sin pintar de los demas colores con uno elegido. */
-const APAGADO = 0.7;
 /**
- * Las ya pintadas de los demas colores se apagan mucho menos: el nino sigue viendo lo que
- * lleva hecho, pero no compite con lo que le falta del color elegido.
+ * Numeros de los demas colores mientras hay uno elegido: casi del tono de su casilla. Siguen
+ * ahi si se miran de cerca, pero el que salta a la vista es el elegido.
  */
-const APAGADO_PINTADA = 0.3;
-/** Diferencia minima entre una casilla del color elegido y la apagada mas oscura. */
-const CONTRASTE_FOCO = 1.3;
+const TONO_APAGADO = 0.88;
 
 function aHex(canales: number[]): string {
   return `#${canales.map((canal) => canal.toString(16).padStart(2, '0')).join('')}`;
@@ -82,23 +78,9 @@ export function colorNumero(gris: string): string {
   return color();
 }
 
-/** Acerca un color al blanco: lo que no es del color elegido se queda atras. */
-export function apagar(hex: string, cuanto = APAGADO): string {
-  return aHex(canales(hex).map((canal) => Math.round(canal + (255 - canal) * cuanto)));
-}
-
-/** La casilla sin pintar mas oscura posible una vez apagada. */
-const APAGADA_MAS_OSCURA = apagar(aHex([GRIS_OSCURO, GRIS_OSCURO, GRIS_OSCURO]));
-
-/**
- * Fondo de las casillas sin pintar del color elegido: su gris, oscurecido lo justo para
- * destacar entre todas las apagadas aunque sea el gris mas claro del dibujo.
- */
-export function fondoEnFoco(gris: string): string {
-  let factor = 1;
-  const color = () => aHex(canales(gris).map((canal) => Math.round(canal * factor)));
-  while (contraste(APAGADA_MAS_OSCURA, color()) < CONTRASTE_FOCO && factor > 0) factor -= 0.02;
-  return color();
+/** Numero de los demas colores cuando hay uno elegido: se aclara hasta casi su fondo. */
+export function colorNumeroApagado(gris: string): string {
+  return aHex(canales(gris).map((canal) => Math.round(canal * TONO_APAGADO)));
 }
 
 /** Colores con que se dibuja cada numero del dibujo; el del 1 va en la posicion 0. */
@@ -112,21 +94,19 @@ export interface ColoresDeCasillas {
 }
 
 /**
- * Sin color elegido cada casilla lleva su gris y su numero un par de tonos mas oscuro. Con uno
- * elegido, las suyas sin pintar destacan (gris algo mas oscuro y numero negro) y todo lo demas
- * se apaga hacia el blanco: mucho lo que falta pintar y poco lo ya pintado.
+ * Los fondos no cambian nunca: cada casilla lleva su gris y, ya pintada, su color. Sin color
+ * elegido el numero va un par de tonos mas oscuro que su gris. Con uno elegido, sus numeros
+ * pasan a negro (y en negrita maxima, en el lienzo) y los de los demas se aclaran hasta casi
+ * su fondo.
  */
 export function coloresDeCasillas(
   paleta: readonly string[],
   elegido: number | null,
 ): ColoresDeCasillas {
   const grises = grisesDePaleta(paleta);
-  const normales = grises.map(colorNumero);
-  if (elegido === null) return { sinPintar: grises, numeros: normales, pintadas: [...paleta] };
-  const enFoco = (i: number) => i === elegido - 1;
-  return {
-    sinPintar: grises.map((gris, i) => (enFoco(i) ? fondoEnFoco(gris) : apagar(gris))),
-    numeros: normales.map((numero, i) => (enFoco(i) ? TINTA : apagar(numero))),
-    pintadas: paleta.map((color, i) => (enFoco(i) ? color : apagar(color, APAGADO_PINTADA))),
-  };
+  const numeros =
+    elegido === null
+      ? grises.map(colorNumero)
+      : grises.map((gris, i) => (i === elegido - 1 ? TINTA : colorNumeroApagado(gris)));
+  return { sinPintar: grises, numeros, pintadas: [...paleta] };
 }

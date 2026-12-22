@@ -35,6 +35,9 @@ export class Lienzo {
   /** Letra y grosor de la cuadricula del cuadro que se esta dibujando, en pixeles reales. */
   private letra = 0;
   private linea = 1;
+  /** Letra de los numeros: normal y en negrita maxima para el color elegido. */
+  private fuente = '';
+  private fuenteElegida = '';
   private cuadro = 0;
   private todo = true;
   private readonly sucios = new Set<number>();
@@ -85,15 +88,16 @@ export class Lienzo {
   }
 
   /**
-   * Foco en el color elegido: sus casillas sin pintar quedan en gris con el numero negro y las
-   * de los demas colores se apagan hacia el blanco. Con null todo vuelve a como estaba.
+   * Foco en el color elegido: sus numeros pasan a negro y en negrita maxima, y los de los demas
+   * colores se aclaran hasta casi su fondo. Los fondos no cambian. Con null todo vuelve a como
+   * estaba.
    */
   elegir(numero: number | null): void {
     const antes = this.elegido;
     if (numero === antes) return;
     this.elegido = numero;
     this.colores = coloresDeCasillas(this.estado.dibujo.paleta, numero);
-    // Entre dos colores lo demas sigue igual de apagado: solo cambian las casillas de ambos.
+    // Entre dos colores los demas numeros siguen igual de claros: solo cambian los de ambos.
     if (antes === null || numero === null) {
       this.redibujar();
       return;
@@ -121,7 +125,9 @@ export class Lienzo {
     // La misma letra para todos los numeros del cuadro: se fija una sola vez.
     this.letra = densidad * letraDeCasilla(vista.escala);
     this.linea = vista.escala < 14 ? 1 : Math.max(1, Math.round(densidad / 2));
-    ctx.font = `800 ${this.letra}px ${FUENTE}, sans-serif`;
+    this.fuente = `800 ${this.letra}px ${FUENTE}, sans-serif`;
+    this.fuenteElegida = `900 ${this.letra}px ${FUENTE}, sans-serif`;
+    ctx.font = this.fuente;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
 
@@ -202,6 +208,7 @@ export class Lienzo {
       const texto = String(i + 1);
       const anchoMaximo = anchoNumero(i + 1, letra, hueco);
       ctx.fillStyle = colores.numeros[i]!;
+      ctx.font = i + 1 === this.elegido ? this.fuenteElegida : this.fuente;
       // Pedir un ancho maximo cuesta aunque el numero ya quepa: solo si hace falta encogerlo.
       if (ctx.measureText(texto).width <= anchoMaximo) {
         for (let k = 0; k < puntos.length; k += 2) ctx.fillText(texto, puntos[k]!, puntos[k + 1]!);
@@ -245,6 +252,7 @@ export class Lienzo {
 
     const { letra } = this;
     ctx.fillStyle = colores.numeros[numero - 1]!;
+    ctx.font = numero === this.elegido ? this.fuenteElegida : this.fuente;
     const base = (y0 + y1 + letra * ALTO_CIFRA) / 2;
     const hueco = huecoDeCasilla(this.vista.escala) * this.densidad;
     ctx.fillText(String(numero), (x0 + x1) / 2, base, anchoNumero(numero, letra, hueco));

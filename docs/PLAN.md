@@ -1,6 +1,6 @@
 # color-number — Plan de desarrollo
 
-> Estado: Nivel 9/11 · niveles 1–3 **aprobados** · hito 1 cerrado · hitos 2 a 6 listos para revisión en el dispositivo · Última actualización: 2026-12-21 · v0.5.0
+> Estado: Nivel 9/11 · niveles 1–3 **aprobados** · hito 1 cerrado · hitos 2 a 6 listos para revisión en el dispositivo · Última actualización: 2026-12-21 · v0.5.1
 
 Juego de colorear por números en cuadrícula, para que un niño en edad preescolar pinte y **aprenda a reconocer los números**. Un adulto puede convertir cualquier imagen en un dibujo para pintar. Sin publicidad, sin compras, sin cuentas y sin internet después de la primera carga. Código abierto, publicado en GitHub Pages.
 
@@ -471,3 +471,4 @@ Después del hito 3 conviene probarlo con el niño. Lo que haga ahí pesa más q
 - 2026-12-21 — Al elegir un color, las casillas de los demás colores y sus números se apagan hacia el blanco; las del color elegido conservan su gris y su número va en negro (variante D, elegida entre cuatro en capturas de iPhone) — David.
 - 2026-12-21 — Difícil: convertidor por regiones (zonas de color parejo antes de la cuadrícula) con contornos oscuros continuos y cuadrícula de lado máximo 64 — David, entre variantes probadas con su imagen. Se porta a TypeScript sin dependencias; Python solo como laboratorio — *propuesta* aprobada.
 - 2026-12-21 — Distancia mínima entre colores de la paleta (ΔE2000) en todos los niveles, para que no haya colores casi iguales — David.
+- 2026-12-21 — Se reemplaza la variante D por la A: números del color elegido en negro y Nunito 900, los demás aclarados, fondos sin cambios. Tocar de nuevo el color elegido lo deselecciona — David.
